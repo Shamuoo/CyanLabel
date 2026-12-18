@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CyanLabel</title>
+    <!-- Cache-busting parameter -->
+    <link rel="stylesheet" href="style.css?v=6.7">
+</head>
+<body>
+    <div id="toast" class="toast-notification no-print"></div>
+
+    <div class="app-container no-print">
+        <!-- LEFT: Form Section -->
+        <div class="form-section">
+            <div class="header-brand">
+                <div class="header-title-wrap">
+                    <h2>CyanLabel 
+                        <select id="module-selector" class="header-sub module-dropdown">
+                            <option value="armoury">Armoury</option>
+                            <option value="tech">Tech Sales</option>
+                        </select>
+                    </h2>
+                    <div class="header-controls">
+                        <button type="button" id="btn-open-settings" class="btn-icon" title="Preferences & Settings">⚙️ Settings</button>
+                        <button type="button" id="btn-theme-toggle" class="btn-icon" title="Toggle Dark/Light Mode">🌙 Theme</button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- ========================================== -->
+            <!-- ARMOURY FORM                               -->
+            <!-- ========================================== -->
+            <div id="form-container-armoury">
+                <form id="label-form-armoury" onsubmit="return false;">
+                    <fieldset>
+                        <legend>1. Department &amp; Classification</legend>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="item_type">Product Type</label>
+                                <select id="item_type">
+                                    <option value="Firearm">Firearm</option>
+                                    <option value="Thermal / Night Vision">Thermal / Night Vision</option>
+                                    <option value="Optics / Scope">Optics / Scope</option>
+                                    <option value="Ammunition">Ammunition</option>
+                                    <option value="Accessory / Part">Accessory / Part</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+                            <div class="form-group" id="group-category">
+                                <label for="category">Category</label>
+                                <input type="text" id="category" list="category-list" placeholder="e.g. Cat A, Cat B">
+                                <datalist id="category-list">
+                                    <option value="Cat A"><option value="Cat B"><option value="Cat C"><option value="Cat D"><option value="Cat H"><option value="Cat M"><option value="Non-Reg">
+                                </datalist>
+                            </div>
+                        </div>
+                    </fieldset>
+
+                    <fieldset>
+                        <legend>2. Brand &amp; Model Identification</legend>
+                        <div class="form-group">
+                            <label for="manufacturer">Brand / Manufacturer *</label>
+                            <input type="text" id="manufacturer" list="brand-list" required placeholder="Select or type brand">
+                            <datalist id="brand-list">
+                                <option value="Southern Cross Small Arms"><option value="Lithgow Arms"><option value="Tikka"><option value="Sako"><option value="Beretta"><option value="Browning"><option value="Ruger"><option value="CZ"><option value="Howa"><option value="Winchester"><option value="Guide Sensmart"><option value="Pulsar"><option value="InfiRay"><option value="Hikmicro"><option value="ZeroTech"><option value="Leupold"><option value="Vortex"><option value="Bushnell"><option value="ADi"><option value="Winchester Ammo">
+                            </datalist>
+                        </div>
+                        <div class="form-group">
+                            <label for="model">Model / Item Description *</label>
+                            <input type="text" id="model" required placeholder="e.g. Taipan Evo, TU425S">
+                        </div>
+                    </fieldset>
+
+                    <fieldset>
+                        <legend>3. Technical Specifications</legend>
+                        <!-- Firearm Specs -->
+                        <div id="specs-firearm">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="calibre">Calibre / Gauge</label>
+                                    <input type="text" id="calibre" list="calibre-list" placeholder="e.g. .223 Rem">
+                                    <datalist id="calibre-list">
+                                        <option value=".22 LR"><option value=".22 WMR"><option value=".17 HMR"><option value=".204 Ruger"><option value=".223 Rem"><option value=".22-250"><option value=".243 Win"><option value="6.5 Creedmoor"><option value=".270 Win"><option value=".308 Win"><option value=".300 Win Mag"><option value=".30-06"><option value="9mm"><option value="12 Gauge"><option value="20 Gauge"><option value=".410">
+                                    </datalist>
+                                </div>
+                                <div class="form-group">
+                                    <label for="action">Action / Type</label>
+                                    <input type="text" id="action" list="action-list" placeholder="e.g. Straight Pull">
+                                    <datalist id="action-list">
+                                        <option value="Bolt Action"><option value="Straight Pull"><option value="Pump Action"><option value="Lever Action"><option value="Over/Under"><option value="Side by Side"><option value="Semi Automatic">
+                                    </datalist>
+                                </div>
+                            </div>
+                            <div class="form-row" style="margin-top: 10px;">
+                                <div class="form-group">
+                                    <label for="barrel">Barrel Length</label>
+                                    <input type="text" id="barrel" placeholder="e.g. 16.5&quot;, 20&quot;">
+                                </div>
+                                <div class="form-group">
+                                    <label for="shot_capacity">Shot Capacity</label>
+                                    <input type="text" id="shot_capacity" placeholder="e.g. 10-Shot, 5+1">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Ammunition Specs -->
+                        <div id="specs-ammo" style="display: none;">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="ammo_calibre">Ammunition Calibre</label>
+                                    <input type="text" id="ammo_calibre" placeholder="e.g. 9mm Luger, .308 Win">
+                                </div>
+                                <div class="form-group">
+                                    <label for="ammo_qty">Box Quantity / Pack</label>
+                                    <input type="text" id="ammo_qty" placeholder="e.g. 50-Rnd Box, 500 Pack">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Thermal Specs -->
+                        <div id="specs-thermal" style="display: none;">
+                            <div class="form-row">
+                                <div class="form-group"><label>Sensor / Core</label><input type="text" id="thermal_sensor" placeholder="400x300 @ 12μm"></div>
+                                <div class="form-group"><label>Magnification</label><input type="text" id="thermal_mag" placeholder="3.1x - 12.4x"></div>
+                            </div>
+                            <div class="form-group" style="margin-top: 10px;"><label>Lens / NETD / Refresh</label><input type="text" id="thermal_lens" placeholder="25mm F/1.0 • &lt;20mK • 50Hz"></div>
+                        </div>
+
+                        <!-- Optics Specs -->
+                        <div id="specs-optics" style="display: none;">
+                            <div class="form-row">
+                                <div class="form-group"><label>Mag &amp; Objective</label><input type="text" id="optic_mag_obj" placeholder="4.5-27x50mm"></div>
+                                <div class="form-group"><label>Main Tube</label><input type="text" id="optic_tube" placeholder="30mm Tube"></div>
+                            </div>
+                            <div class="form-group" style="margin-top: 10px;"><label>Reticle / Focal Plane</label><input type="text" id="optic_reticle" placeholder="R3 Reticle • SFP"></div>
+                        </div>
+
+                        <div class="form-group" style="margin-top: 10px;">
+                            <label for="printed_notes">Printed Tag Notes</label>
+                            <input type="text" id="printed_notes" placeholder="e.g. Includes M-LOK Rail &amp; Hard Case">
+                        </div>
+                    </fieldset>
+
+                    <fieldset>
+                        <legend>4. Identification &amp; Pricing</legend>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="serial">Serial / Batch Number</label>
+                                <input type="text" id="serial" placeholder="e.g. SCSA-08412" class="uppercase-field">
+                            </div>
+                            <div class="form-group" id="group-rego">
+                                <label for="registration">Registration Number</label>
+                                <input type="text" id="registration" placeholder="e.g. 12345678" class="uppercase-field">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="book_no">Book / Stock Entry No.</label>
+                                <input type="text" id="book_no" placeholder="e.g. BK-4029" class="uppercase-field">
+                            </div>
+                            <div class="form-group">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                                    <label for="sku" style="margin-bottom: 0;">Hike SKU</label>
+                                    <div style="display: flex; gap: 8px;">
+                                        <button type="button" id="btn-auto-sku" class="btn-text" style="color: var(--accent); font-weight: 700; text-transform: uppercase; padding: 0;">Auto SKU</button>
+                                        <button type="button" id="btn-copy-serial-to-sku" class="btn-text" style="color: var(--accent); font-weight: 700; text-transform: uppercase; padding: 0;">Copy Serial</button>
+                                    </div>
+                                </div>
+                                <input type="text" id="sku" placeholder="e.g. TF-004128" class="uppercase-field">
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="price">Retail Price</label>
+                                <input type="text" id="price" placeholder="e.g. 2195">
+                            </div>
+                            <div class="form-group" id="group-was-price" style="display: none;">
+                                <label for="was_price">Original / "Was" Price</label>
+                                <input type="text" id="was_price" placeholder="e.g. 2495">
+                            </div>
+                        </div>
+
+                        <!-- Cost Tracking Field -->
+                        <div class="form-row" id="cost-tracking-row" style="margin-top: 10px; display: none;">
+                            <div class="form-group">
+                                <label for="cost_price">Internal Cost Price ($)</label>
+                                <input type="text" id="cost_price" placeholder="e.g. 1850.00">
+                            </div>
+                            <div class="form-group">
+                                <label for="supplier_name">Supplier Name</label>
+                                <input type="text" id="supplier_name" placeholder="e.g. NIOA / Winchester">
+                            </div>
+                        </div>
+                        
+                        <div class="form-check-inline">
+                            <label><input type="checkbox" id="chk-on-sale"> Clearance / On Sale</label>
+                        </div>
+
+                        <div id="quick-discounts" class="quick-discount-row" style="display: none;">
+                            <span class="quick-disc-label">Quick Discount:</span>
+                            <button type="button" class="btn-disc arm-disc" data-pct="10">-10%</button>
+                            <button type="button" class="btn-disc arm-disc" data-pct="15">-15%</button>
+                            <button type="button" class="btn-disc arm-disc" data-pct="20">-20%</button>
+                            <button type="button" class="btn-disc arm-disc" data-amt="50">-$50</button>
+                            <button type="button" class="btn-disc arm-disc" data-amt="100">-$100</button>
+                        </div>
+                    </fieldset>
+
+                    <fieldset>
+                        <legend>5. Badges &amp; Copies</legend>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="tag_ribbon">Ribbon Badge</label>
+                                <select id="tag_ribbon">
+                                    <option value="">-- None --</option>
+                                    <option value="CLEARANCE">CLEARANCE</option>
+                                    <option value="CONSIGNMENT">CONSIGNMENT</option>
+                                    <option value="GUN STORAGE">GUN STORAGE</option>
+                                    <option value="AS IS">AS IS</option>
+                                    <option value="STAFF PICK">STAFF PICK</option>
+                                    <option value="NEW ARRIVAL">NEW ARRIVAL</option>
+                                    <option value="HOT DEAL">HOT DEAL</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="condition">Condition</label>
+                                <select id="condition">
+                                    <option value="">-- None --</option>
+                                    <option value="New">New</option>
+                                    <option value="Used">Used</option>
+                                    <option value="Demo">Demo</option>
+                                    <option value="Ex-Demo">Ex-Demo</option>
+                                    <option value="As Is">As Is</option>
+                                    <option value="For Parts">For Parts</option>
+                                    <option value="Consignment">Consignment</option>
+                                    <option value="Storage">Storage</option>
+                                    <option value="Gun Storage">Gun Storage</option>
+                                    <option value="Custom">Custom...</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="print_copies">Copies</label>
+                                <input type="number" id="print_copies" value="1" min="1" max="50">
+                            </div>
+                        </div>
+
+                        <!-- Custom Condition Input -->
+                        <div class="form-group" id="group-custom-condition" style="display: none; margin-top: 10px;">
+                            <label for="custom_condition">Custom Condition Name</label>
+                            <input type="text" id="custom_condition" placeholder="e.g. Blemished, Collector Grade">
+                        </div>
+
+                        <!-- Bundle Suffix -->
+                        <div class="form-group" id="bundle-row" style="margin-top: 10px; display: none;">
+                            <label for="bundle_suffix">Bundle Suffix (e.g. -SCOPE)</label>
+                            <input type="text" id="bundle_suffix" class="uppercase-field" placeholder="Appends to SKU for bundled items">
+                        </div>
+
+                        <!-- Contact Details for Consignment or Storage -->
+                        <div id="consignment-group" style="display: none; margin-top: 10px;">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="consignor_name" id="lbl-consignor-name-input">Consignor / Owner Name</label>
+                                    <input type="text" id="consignor_name" placeholder="Full name">
+                                </div>
+                                <div class="form-group">
+                                    <label for="consignor_phone" id="lbl-consignor-phone-input">Consignor / Owner Phone</label>
+                                    <input type="text" id="consignor_phone" placeholder="04xx xxx xxx">
+                                </div>
+                            </div>
+                        </div>
+                    </fieldset>
+
+                    <!-- Samples Armoury -->
+                    <div class="utility-button-row">
+                        <span class="utility-label">Samples:</span>
+                        <button type="button" id="btn-test-firearm" class="btn-subtle">Gun</button>
+                        <button type="button" id="btn-test-thermal" class="btn-subtle">Thermal</button>
+                        <button type="button" id="btn-test-optic" class="btn-subtle">Optic</button>
+                        <button type="button" id="btn-test-ammo" class="btn-subtle">Ammo</button>
+                        <button type="button" id="btn-test-storage" class="btn-subtle">Storage</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- ========================================== -->
+            <!-- TECH SALES FORM                            -->
+            <!-- ========================================== -->
+            <div id="form-container-tech" style="display: none;">
+                <form id="label-form-tech" onsubmit="return false;">
+                    <fieldset>
+                        <legend>1. Device Classification</legend>
+                        <div class="form-group">
+                            <label for="tech_device_type">Device Type *</label>
+                            <select id="tech_device_type">
+                                <option value="Phone">Phone / Smartphone</option>
+                                <option value="Tablet">Tablet / iPad</option>
+                                <option value="Laptop">Laptop / Notebook</option>
+                                <option value="Desktop">Desktop / Gaming PC</option>
+                                <option value="Other">Other Electronic Device</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="tech_manufacturer">Brand / Manufacturer *</label>
+                            <input type="text" id="tech_manufacturer" list="tech-brand-list" required placeholder="e.g. Apple, Samsung, Lenovo">
+                            <datalist id="tech-brand-list">
+                                <option value="Apple"><option value="Samsung"><option value="Google"><option value="Lenovo"><option value="Dell"><option value="HP"><option value="Asus"><option value="Microsoft">
+                            </datalist>
+                        </div>
+                        <div class="form-group">
+                            <label for="tech_model">Device Model *</label>
+                            <input type="text" id="tech_model" required placeholder="e.g. iPhone 15 Pro, ThinkPad T14">
+                        </div>
+                    </fieldset>
+
+                    <fieldset>
+                        <legend>2. Hardware &amp; Specifications</legend>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="tech_cpu">Processor / CPU</label>
+                                <input type="text" id="tech_cpu" placeholder="e.g. Intel Core i7-13700H, Ryzen 7">
+                            </div>
+                            <div class="form-group">
+                                <label for="tech_gpu">Graphics / GPU</label>
+                                <input type="text" id="tech_gpu" placeholder="e.g. NVIDIA RTX 4060, Iris Xe">
+                            </div>
+                        </div>
+                        <div class="form-row" style="margin-top: 10px;">
+                            <div class="form-group">
+                                <label for="tech_storage">Storage Capacity</label>
+                                <input type="text" id="tech_storage" placeholder="e.g. 256GB SSD, 512GB">
+                            </div>
+                            <div class="form-group">
+                                <label for="tech_ram">Memory (RAM)</label>
+                                <input type="text" id="tech_ram" placeholder="e.g. 16GB RAM">
+                            </div>
+                        </div>
+                        <div class="form-group" style="margin-top: 10px;">
+                            <label for="tech_network">Network / Connectivity</label>
+                            <input type="text" id="tech_network" placeholder="e.g. Wi-Fi 6E • 5G Unlocked">
+                        </div>
+                        <div class="form-group" style="margin-top: 10px;">
+                            <label for="tech_notes">Printed Tag Notes</label>
+                            <input type="text" id="tech_notes" placeholder="e.g. Includes power supply & wireless mouse">
+                        </div>
+                    </fieldset>
+
+                    <fieldset>
+                        <legend>3. Condition & Identification</legend>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="tech_condition">Device Grade / Condition</label>
+                                <select id="tech_condition">
+                                    <option value="">-- Select Grade --</option>
+                                    <option value="Brand New">Brand New</option>
+                                    <option value="Refurbished">Refurbished</option>
+                                    <option value="Grade A">Grade A (Excellent)</option>
+                                    <option value="Grade B">Grade B (Good)</option>
+                                    <option value="Grade C">Grade C (Fair)</option>
+                                    <option value="Grade D">Grade D (Poor)</option>
+                                    <option value="As Is">As Is</option>
+                                    <option value="For Parts">For Parts / As Is</option>
+                                    <option value="Custom">Custom...</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="tech_imei">IMEI / Serial Number</label>
+                                <input type="text" id="tech_imei" class="uppercase-field" placeholder="e.g. 3541230000000">
+                            </div>
+                        </div>
+
+                        <!-- Tech Custom Condition Input -->
+                        <div class="form-group" id="group-tech-custom-condition" style="display: none; margin-top: 10px;">
+                            <label for="tech_custom_condition">Custom Condition / Grade</label>
+                            <input type="text" id="tech_custom_condition" placeholder="e.g. Minor Screen Scratch, Open Box">
+                        </div>
+
+                        <div class="form-group" style="margin-top: 10px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                                <label for="tech_sku" style="margin-bottom: 0;">Stock SKU</label>
+                                <div style="display: flex; gap: 8px;">
+                                    <button type="button" id="btn-auto-sku-tech" class="btn-text" style="color: var(--accent); font-weight: 700; text-transform: uppercase; padding: 0;">Auto SKU</button>
+                                    <button type="button" id="btn-copy-imei-to-sku" class="btn-text" style="color: var(--accent); font-weight: 700; text-transform: uppercase; padding: 0;">Copy IMEI</button>
+                                </div>
+                            </div>
+                            <input type="text" id="tech_sku" placeholder="e.g. CT-PC-001" class="uppercase-field">
+                        </div>
+                    </fieldset>
+
+                    <fieldset>
+                        <legend>4. Pricing &amp; Copies</legend>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="tech_price">Retail Price</label>
+                                <input type="text" id="tech_price" placeholder="e.g. 1499">
+                            </div>
+                            <div class="form-group" id="tech_group_was_price" style="display: none;">
+                                <label for="tech_was_price">Original / "Was" Price</label>
+                                <input type="text" id="tech_was_price" placeholder="e.g. 1799">
+                            </div>
+                        </div>
+
+                        <!-- Cost Tracking Field (Tech) -->
+                        <div class="form-row" id="tech-cost-row" style="margin-top: 10px; display: none;">
+                            <div class="form-group">
+                                <label for="tech_cost_price">Internal Cost Price ($)</label>
+                                <input type="text" id="tech_cost_price" placeholder="e.g. 1100.00">
+                            </div>
+                            <div class="form-group">
+                                <label for="tech_supplier">Supplier Name</label>
+                                <input type="text" id="tech_supplier" placeholder="e.g. Ingram Micro">
+                            </div>
+                        </div>
+
+                        <div class="form-check-inline">
+                            <label><input type="checkbox" id="tech_chk_on_sale"> Clearance / On Sale</label>
+                        </div>
+                        
+                        <div id="tech-quick-discounts" class="quick-discount-row" style="display: none;">
+                            <span class="quick-disc-label">Quick Discount:</span>
+                            <button type="button" class="btn-disc tech-disc" data-pct="10">-10%</button>
+                            <button type="button" class="btn-disc tech-disc" data-pct="15">-15%</button>
+                            <button type="button" class="btn-disc tech-disc" data-pct="20">-20%</button>
+                            <button type="button" class="btn-disc tech-disc" data-amt="50">-$50</button>
+                            <button type="button" class="btn-disc tech-disc" data-amt="100">-$100</button>
+                        </div>
+                        <div class="form-group" style="margin-top: 10px;">
+                            <label for="tech_copies">Copies</label>
+                            <input type="number" id="tech_copies" value="1" min="1" max="50">
+                        </div>
+
+                        <!-- Bundle Suffix (Tech) -->
+                        <div class="form-group" id="tech-bundle-row" style="margin-top: 10px; display: none;">
+                            <label for="tech_bundle_suffix">Bundle Suffix (e.g. -MONITOR)</label>
+                            <input type="text" id="tech_bundle_suffix" class="uppercase-field" placeholder="Appends to SKU">
+                        </div>
+                    </fieldset>
+
+                    <!-- Samples Tech -->
+                    <div class="utility-button-row">
+                        <span class="utility-label">Samples:</span>
+                        <button type="button" id="btn-test-tech-1" class="btn-subtle">iPhone 15</button>
+                        <button type="button" id="btn-test-tech-2" class="btn-subtle">ThinkPad</button>
+                        <button type="button" id="btn-test-tech-3" class="btn-subtle">Gaming PC</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Global Action Buttons -->
+            <div class="button-group">
+                <button type="button" id="btn-print" class="btn-primary">PRINT LABEL (Ctrl+Enter)</button>
+                <button type="button" id="btn-add-batch" class="btn-secondary" title="Add current label to batch queue">
+                    Add to Batch <span id="batch-badge" class="batch-badge hidden">0</span>
+                </button>
+                <button type="button" id="btn-clear" class="btn-subtle">Clear Form</button>
+            </div>
+
+            <div class="brand-footer no-print">
+                <span>CyanLabel: v6.7</span> • Powered by <a href="https://www.cyantech.store" target="_blank" rel="noopener noreferrer">Cyan Tech</a>
+            </div>
+        </div>
+
+        <!-- RIGHT: Live Preview & History Section -->
+        <div class="preview-section">
+            <h3>Live Preview</h3>
+            
+            <div class="preview-wrapper" id="dynamic-preview-wrapper">
+                <!-- Armoury Preview Layout -->
+                <div id="label-preview-armoury" class="style-standard label-canvas" style="display: flex;">
+                    <div class="lbl-header" id="lbl-header">TENTERFIELD FIREARMS</div>
+
+                    <div class="lbl-top-badges">
+                        <span class="lbl-badge-cat" id="lbl-category" style="display: none;"></span>
+                        <span class="lbl-badge-cond" id="lbl-condition" style="display: none;"></span>
+                    </div>
+
+                    <div class="lbl-product-block">
+                        <div class="lbl-manufacturer" id="lbl-manufacturer"></div>
+                        <div class="lbl-model" id="lbl-model"></div>
+                        <div class="lbl-specs" id="lbl-specs"></div>
+                        <div class="lbl-printed-notes" id="lbl-printed-notes"></div>
+                    </div>
+
+                    <div class="lbl-id-group">
+                        <div class="lbl-serial" id="lbl-serial-row">SERIAL: <span id="lbl-serial"></span></div>
+                        <div class="lbl-rego" id="lbl-rego-row">REGISTRATION: <span id="lbl-rego"></span></div>
+                        <div class="lbl-book" id="lbl-book-row">BOOK NO: <span id="lbl-book"></span></div>
+                        <div class="lbl-consignment" id="lbl-consignment-row" style="display: none;">
+                            <span id="lbl-csg-prefix">CSG:</span> <span id="lbl-consignment"></span>
+                        </div>
+                    </div>
+
+                    <div class="lbl-pricing-zone">
+                        <div class="lbl-was-price" id="lbl-was-price"></div>
+                        <div class="lbl-price" id="lbl-price"></div>
+                        <div class="lbl-tax-line" id="lbl-tax-line" style="display: none;"></div>
+                        <div class="lbl-ribbon" id="lbl-ribbon" style="display: none;"></div>
+                    </div>
+
+                    <div class="lbl-barcode-container" id="lbl-barcode-container-armoury">
+                        <svg id="lbl-barcode-armoury" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"></svg>
+                        <div class="lbl-sku" id="lbl-sku"></div>
+                    </div>
+                </div>
+
+                <!-- Tech Sales Preview Layout -->
+                <div id="label-preview-tech" class="style-standard label-canvas" style="display: none;">
+                    <div class="lbl-header" style="background:#0ea5e9 !important; color:#fff !important;">CYAN TECH</div>
+
+                    <div class="lbl-top-badges" style="justify-content: flex-end;">
+                        <span class="lbl-badge-cond" id="lbl-tech-condition" style="display: none; background:#0ea5e9 !important; border-color:#0ea5e9 !important;"></span>
+                    </div>
+
+                    <div class="lbl-product-block">
+                        <div class="lbl-manufacturer" id="lbl-tech-manufacturer"></div>
+                        <div class="lbl-model" id="lbl-tech-model"></div>
+                        <div class="lbl-specs" id="lbl-tech-specs"></div>
+                        <div class="lbl-printed-notes" id="lbl-tech-notes"></div>
+                    </div>
+
+                    <div class="lbl-id-group">
+                        <div class="lbl-serial">IMEI/SN: <span id="lbl-tech-imei"></span></div>
+                    </div>
+
+                    <div class="lbl-pricing-zone">
+                        <div class="lbl-was-price" id="lbl-tech-was-price"></div>
+                        <div class="lbl-price" id="lbl-tech-price"></div>
+                        <div class="lbl-tax-line" id="lbl-tech-tax-line" style="display: none;"></div>
+                    </div>
+
+                    <div class="lbl-barcode-container" id="lbl-barcode-container-tech">
+                        <svg id="lbl-barcode-tech" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"></svg>
+                        <div class="lbl-sku" id="lbl-tech-sku"></div>
+                    </div>
+                </div>
+            </div>
+
+            <p class="preview-hint" id="preview-hint-text">Brother QL-700 (62mm x 80mm continuous).</p>
+
+            <div id="batch-container" class="history-container" style="display: none;">
+                <div class="history-header">
+                    <h4>Batch Queue</h4>
+                    <div class="history-actions">
+                        <button type="button" id="btn-print-batch" class="btn-text" style="color:var(--accent); font-weight:bold;">PRINT BATCH</button>
+                        <button type="button" id="btn-clear-batch" class="btn-text">Clear</button>
+                    </div>
+                </div>
+                <div id="batch-list" class="history-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SETTINGS MODAL -->
+    <div id="settings-modal" class="modal-overlay no-print" style="display: none;">
+        <div class="modal-box modal-box-large">
+            <div class="modal-header">
+                <h3>System &amp; Print Settings</h3>
+                <button type="button" id="btn-close-settings" class="btn-icon">✕</button>
+            </div>
+            <div class="modal-body">
+                <fieldset>
+                    <legend>Store Identity & Typography</legend>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="store_header">Armoury Tag Header Name</label>
+                            <input type="text" id="store_header" value="TENTERFIELD FIREARMS" class="uppercase-field">
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset>
+                    <legend>Hardware Cut Length &amp; Printer Profile</legend>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="setting_label_length">Target Output Profile</label>
+                            <select id="setting_label_length">
+                                <option value="80mm">Brother Compact (62mm x 80mm Default)</option>
+                                <option value="100mm">Brother Continuous (62mm x 100mm)</option>
+                                <option value="72mm">POS Thermal Receipt (72mm x 80mm)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="setting_barcode_type">Global Barcode Format</label>
+                            <select id="setting_barcode_type">
+                                <option value="code128">Code 128 (1D Barcode)</option>
+                                <option value="qr">QR Code (2D)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row" style="margin-top: 10px;">
+                        <div class="form-group">
+                            <label for="setting_barcode_height">Barcode Height</label>
+                            <select id="setting_barcode_height">
+                                <option value="standard">Standard (32px)</option>
+                                <option value="compact">Compact (20px)</option>
+                            </select>
+                        </div>
+                        <!-- Barcode Encodes Source Setting -->
+                        <div class="form-group">
+                            <label for="setting_barcode_payload">Barcode Payload Data</label>
+                            <select id="setting_barcode_payload">
+                                <option value="serial">Serial Number / IMEI (CyanStock)</option>
+                                <option value="sku">Hike / Stock SKU</option>
+                            </select>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <!-- Advanced QoL Toggles & Settings -->
+                <fieldset>
+                    <legend>Advanced QoL Features &amp; Guardrails</legend>
+                    <div class="form-row" style="flex-direction: column; gap: 8px;">
+                        <label><input type="checkbox" id="setting_auto_uppercase" checked> Auto-Uppercase Serial, SKU, IMEI &amp; Rego</label>
+                        <label><input type="checkbox" id="setting_scanner_recall" checked> Enable USB/Bluetooth Barcode Scanner Recall</label>
+                        <label><input type="checkbox" id="setting_duplicate_warn" checked> Warn on Duplicate Serial / IMEI Entry</label>
+                        <label><input type="checkbox" id="setting_unsaved_guard" checked> Unsaved Changes Exit Protection</label>
+                        <label><input type="checkbox" id="setting_enable_cost"> Enable Supplier &amp; Cost Price Tracking</label>
+                        <label><input type="checkbox" id="setting_enable_bundle"> Enable Multi-Item Bundle Suffix Tagging</label>
+                    </div>
+                    <div class="form-row" style="margin-top: 12px;">
+                        <div class="form-group">
+                            <label for="setting_default_copies">Default Print Copies</label>
+                            <input type="number" id="setting_default_copies" value="1" min="1" max="10">
+                        </div>
+                        <div class="form-group">
+                            <label for="setting_footer_note">Custom Compliance / Staff Footer Note</label>
+                            <input type="text" id="setting_footer_note" placeholder="e.g. Verified by Staff #4">
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset>
+                    <legend>Hardware Margin Calibration</legend>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="setting_offset_x">Print X Offset (Left/Right mm)</label>
+                            <input type="number" id="setting_offset_x" value="0" step="0.5">
+                        </div>
+                        <div class="form-group">
+                            <label for="setting_offset_y">Print Y Offset (Up/Down mm)</label>
+                            <input type="number" id="setting_offset_y" value="0" step="0.5">
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset>
+                    <legend>Pricing &amp; Tax Display</legend>
+                    <div class="form-group">
+                        <label for="setting_tax_mode">Tax Note on Label</label>
+                        <select id="setting_tax_mode">
+                            <option value="none">None (Standard Retail Price Only)</option>
+                            <option value="inc_gst">Show "Inc. GST"</option>
+                            <option value="ex_gst">Show Pre-Tax Price (Ex. GST Breakdown)</option>
+                        </select>
+                    </div>
+                </fieldset>
+            </div>
+            <div class="modal-footer">
+                <button type="button" id="btn-save-settings" class="btn-primary">Apply &amp; Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden Print Target -->
+    <div id="print-root"></div>
+    <script src="app.js?v=6.7"></script>
+</body>
+</html>
