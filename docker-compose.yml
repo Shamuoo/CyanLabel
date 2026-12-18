@@ -1,0 +1,12 @@
+cd /mnt/user/appdata/cyanlabel-armory
+cat << 'EOF' > docker-compose.yml
+services:
+  cyanlabel-armory:
+    image: nginx:alpine
+    container_name: cyanlabel-armory
+    restart: unless-stopped
+    ports:
+      - "8000:80"
+    volumes:
+      - /mnt/user/appdata/cyanlabel-armory/www:/usr/share/nginx/html:ro
+EOF
