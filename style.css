@@ -1,7 +1,7 @@
 /* ===================================================================== */
-/* CyanLabel v6.8 — Armoury & Tech Sales Thermal Label Suite             */
+/* CyanLabel: Armoury v6.9 — Thermal Stock & Registry Label Suite        */
 /* Calibrated for Brother QL-700 (62mm continuous: 56mm–58mm printable)  */
-/* and 72mm Thermal Receipt Rolls (80mm / 100mm / auto lengths)          */
+/* and 72mm Thermal Receipt Rolls (80mm / 100mm)                         */
 /* ===================================================================== */
 
 :root {
@@ -27,20 +27,20 @@
     --shadow-modal: 0 20px 50px rgba(15, 23, 42, 0.28);
 
     /* Dynamic Thermal Hardware & Layout Variables */
-    /* Brother 62mm tape has ~58mm printable head; 56mm prevents right-edge clip */
+    /* Brother 62mm tape has ~58mm printable head; 56mm avoids right-edge clip */
     --page-width: 62mm;
     --page-height: 100mm;
     --label-canvas-width: 56mm;
     --label-canvas-height: 100mm;
 
-    /* v6.8 Adjustable Label Typography Scale (0.9 to 1.4) */
+    /* Adjustable Label Typography Scale (0.9 to 1.4) */
     --lbl-text-scale: 1;
 
-    /* v6.8 Micro-Calibration Offsets (adjust from Settings if needed) */
+    /* Micro-Calibration Offsets (adjusted from Settings) */
     --print-offset-x: 0mm;
     --print-offset-y: 0mm;
 
-    /* Optional on-screen preview zoom (does NOT affect @media print) */
+    /* On-screen preview zoom (does NOT affect @media print) */
     --preview-zoom: 1;
 }
 
@@ -140,7 +140,7 @@ body {
 
 .header-brand h2 {
     color: var(--text-main);
-    font-size: 1.4rem;
+    font-size: 1.45rem;
     font-weight: 800;
     letter-spacing: -0.3px;
     line-height: 1.15;
@@ -151,7 +151,7 @@ body {
 }
 
 .header-sub {
-    font-size: 0.8em;
+    font-size: 0.85em;
     font-weight: 700;
     color: var(--accent);
 }
@@ -170,86 +170,7 @@ body {
 .header-controls {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
     gap: 6px;
-}
-
-/* Unobtrusive Module Switcher (Armoury / Tech Sales) */
-.module-selector,
-select.module-selector {
-    width: auto;
-    min-width: 130px;
-    padding: 6px 10px;
-    font-size: 12px;
-    font-weight: 700;
-    border-radius: 5px;
-    border: 1px solid var(--border-color);
-    background: var(--bg-field);
-    color: var(--text-main);
-    cursor: pointer;
-}
-
-.module-selector:focus {
-    border-color: var(--accent);
-    outline: none;
-}
-
-/* Legacy top nav compatibility (if used) */
-.app-nav {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 12px;
-    padding: 12px 24px;
-    background: var(--bg-card);
-    border-bottom: 1px solid var(--border-color);
-}
-
-.nav-modules {
-    display: flex;
-    gap: 6px;
-}
-
-.nav-tab {
-    background: transparent;
-    color: var(--text-muted);
-    border: 1px solid transparent;
-    padding: 7px 14px;
-    border-radius: 6px;
-    font-size: 13px;
-    font-weight: 700;
-}
-
-.nav-tab.active {
-    background: var(--bg-subtle);
-    color: var(--text-main);
-    border-color: var(--border-color);
-}
-
-.nav-controls {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.user-badge {
-    font-size: 11.5px;
-    font-weight: 700;
-    padding: 4px 8px;
-    border-radius: 4px;
-    background: var(--bg-subtle);
-    color: var(--text-muted);
-    border: 1px solid var(--border-color);
-}
-
-/* Optional module containers */
-.app-module {
-    display: none;
-}
-
-.app-module.active {
-    display: block;
 }
 
 h3 {
@@ -280,6 +201,17 @@ legend {
     font-size: 0.78rem;
     text-transform: uppercase;
     letter-spacing: 0.6px;
+}
+
+.form-subsection-label {
+    font-size: 10.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--accent);
+    margin: 8px 0 6px;
+    padding-bottom: 3px;
+    border-bottom: 1px dashed var(--border-color);
 }
 
 .form-group {
@@ -343,7 +275,6 @@ label {
 
 input[type="text"],
 input[type="number"],
-input[type="password"],
 input[type="search"],
 textarea,
 select {
@@ -360,13 +291,17 @@ select {
 
 input[type="text"]:focus,
 input[type="number"]:focus,
-input[type="password"]:focus,
 input[type="search"]:focus,
 textarea:focus,
 select:focus {
     outline: none;
     border-color: var(--accent);
     box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.2);
+}
+
+.input-invalid {
+    border-color: var(--danger) !important;
+    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2) !important;
 }
 
 .uppercase-field {
@@ -389,8 +324,7 @@ select:focus {
 }
 
 /* Quick Discount Presets */
-.discount-presets,
-.quick-discounts {
+.discount-presets {
     display: flex;
     flex-wrap: wrap;
     gap: 5px;
@@ -413,8 +347,7 @@ select:focus {
 }
 
 /* Internal Margin / Cost Tracker (never printed) */
-.margin-readout,
-.margin-display {
+.margin-readout {
     margin-top: 8px;
     padding: 6px 10px;
     border-radius: 5px;
@@ -432,7 +365,6 @@ select:focus {
 .margin-negative { color: var(--danger); }
 
 /* Owner / Consignment / Gun Storage Group */
-#consignment-group,
 .owner-contact-group {
     margin-top: 10px;
     padding: 10px 11px;
@@ -441,28 +373,10 @@ select:focus {
     border: 1px solid var(--border-color);
 }
 
-#bundle-row {
+#arm_bundle_row {
     margin-top: 10px;
     padding-top: 10px;
     border-top: 1px dashed var(--border-color);
-}
-
-/* Inline Preset Manager Row */
-.preset-bar {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    margin-bottom: 14px;
-    padding: 8px 10px;
-    background: var(--bg-subtle);
-    border: 1px solid var(--border-color);
-    border-radius: 6px;
-}
-
-.preset-bar select {
-    flex: 1;
-    padding: 6px 8px;
-    font-size: 12.5px;
 }
 
 /* Buttons */
@@ -579,6 +493,22 @@ button:active {
     color: var(--danger);
 }
 
+.batch-count-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    margin-left: 5px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #ffffff;
+    font-size: 10.5px;
+    font-weight: 800;
+    line-height: 1;
+}
+
 /* Sample Tests Row */
 .utility-button-row {
     display: flex;
@@ -621,19 +551,9 @@ button:active {
 }
 
 /* --------------------------------------------------------------------- */
-/* 3. PREVIEW PANE, DYNAMIC ROLL WRAPPER & HISTORY / BATCH QUEUE         */
+/* 3. PREVIEW PANE, DYNAMIC ROLL WRAPPER & DRAWERS                       */
 /* --------------------------------------------------------------------- */
 
-.preview-toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 10px;
-}
-
-/* Dynamic preview wrapper resizes automatically to selected roll profile */
 .preview-wrapper {
     background: #ffffff !important;
     padding: 2.5mm;
@@ -675,6 +595,13 @@ button:active {
     --label-canvas-height: 80mm;
 }
 
+.roll-72x100 {
+    --page-width: 72mm;
+    --page-height: 100mm;
+    --label-canvas-width: 68mm;
+    --label-canvas-height: 100mm;
+}
+
 .preview-hint {
     margin-top: 10px;
     font-size: 11.5px;
@@ -690,13 +617,22 @@ button:active {
     text-align: center;
 }
 
-/* Recent History & Batch Queue Drawers */
-.history-container,
-.batch-container {
-    width: 100%;
-    margin-top: 18px;
-    padding-top: 14px;
-    border-top: 1px solid var(--border-color);
+/* Batch Queue & Recent History Drawers */
+.shared-drawers-wrap {
+    max-width: 1320px;
+    margin: 0 auto 24px;
+    padding: 0 20px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 16px;
+}
+
+.shared-drawer-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 16px 18px;
+    box-shadow: var(--shadow-card);
 }
 
 .history-header {
@@ -774,24 +710,26 @@ button:active {
     padding: 12px 0;
 }
 
-.batch-item-qty {
-    font-size: 10.5px;
-    font-weight: 800;
-    padding: 2px 6px;
-    border-radius: 999px;
-    background: var(--bg-subtle);
-    border: 1px solid var(--border-color);
-    color: var(--text-main);
+.batch-item-controls {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.batch-qty-input {
+    width: 54px !important;
+    padding: 3px 5px !important;
+    font-size: 11.5px !important;
+    font-weight: 700;
+    text-align: center;
 }
 
 /* --------------------------------------------------------------------- */
-/* 4. PHYSICAL THERMAL LABEL CANVAS (SCALABLE v6.8)                      */
+/* 4. PHYSICAL THERMAL LABEL CANVAS (SCALABLE ARMOURY TAG)               */
 /* --------------------------------------------------------------------- */
 
-/* NOTE: No !important on display so module switching cleanly hides inactive labels */
-#label-preview,
 #preview-armoury,
-#preview-tech,
 .label-canvas {
     width: var(--label-canvas-width);
     max-width: var(--label-canvas-width);
@@ -812,19 +750,19 @@ button:active {
     position: relative;
 }
 
-/* v6.8 Adjustable Text Size Presets */
-.lbl-size-sm,  .text-sm  { --lbl-text-scale: 0.9;  }
-.lbl-size-md,  .text-md  { --lbl-text-scale: 1;    }
-.lbl-size-lg,  .text-lg  { --lbl-text-scale: 1.14; }
-.lbl-size-xl,  .text-xl  { --lbl-text-scale: 1.28; }
-.lbl-size-xxl, .text-xxl { --lbl-text-scale: 1.4;  }
+/* Adjustable Text Size Presets */
+.lbl-size-sm  { --lbl-text-scale: 0.9;  }
+.lbl-size-md  { --lbl-text-scale: 1;    }
+.lbl-size-lg  { --lbl-text-scale: 1.14; }
+.lbl-size-xl  { --lbl-text-scale: 1.28; }
+.lbl-size-xxl { --lbl-text-scale: 1.4;  }
 
-/* Optional Font Variants (clean defaults if unused) */
+/* Font Variants */
 .font-clean   { font-family: Arial, Helvetica, sans-serif; }
 .font-thermal { font-family: Consolas, "Lucida Console", "Liberation Mono", monospace; }
 .font-stamp   { font-family: "Courier New", Courier, monospace; }
 
-/* Vector-sharp Thermal Darkness Boost (avoids blurry CSS filter rasterization) */
+/* Vector-sharp Thermal Darkness Boost (no blurry CSS filter rasterization) */
 [data-darkness="bold"] .lbl-manufacturer,
 [data-darkness="bold"] .lbl-specs,
 [data-darkness="bold"] .lbl-printed-notes,
@@ -839,7 +777,7 @@ button:active {
     border-width: 1.8px !important;
 }
 
-/* Header Banner (Inverted Solid Black for Crisp Thermal Contrast) */
+/* Inverted Header Banner */
 .lbl-header {
     flex: 0 0 auto;
     background: #000000 !important;
@@ -854,14 +792,7 @@ button:active {
     overflow-wrap: break-word;
 }
 
-/* Tech Sales Distinction (High-contrast greyscale safe on B&W thermal heads) */
-.tech-theme .lbl-header,
-.lbl-header-tech {
-    background: #0284c7 !important;
-    color: #ffffff !important;
-}
-
-/* Top Badges Row: Category | Ribbon | Condition */
+/* Top Badges Row: Category | Condition */
 .lbl-top-badges {
     flex: 0 0 auto;
     display: flex;
@@ -887,19 +818,6 @@ button:active {
     white-space: nowrap;
 }
 
-.lbl-badge-ribbon {
-    background: #000000 !important;
-    color: #ffffff !important;
-    padding: 0.4mm 1.6mm;
-    border-radius: 2px;
-    font-size: clamp(5.6pt, calc(6.5pt * var(--lbl-text-scale)), 8.4pt);
-    font-weight: 900;
-    letter-spacing: 0.5px;
-    text-transform: uppercase;
-    line-height: 1.05;
-    white-space: nowrap;
-}
-
 .lbl-badge-cond {
     border: 1.3px solid #000000;
     background: #000000 !important;
@@ -911,7 +829,7 @@ button:active {
     white-space: nowrap;
 }
 
-/* Distinct Condition Badge Modifiers (v6.8: Gun Storage replaces plain Storage) */
+/* Distinct Condition Badge Modifiers */
 .lbl-badge-cond.cond-new {
     background: #ffffff !important;
     color: #000000 !important;
@@ -946,7 +864,7 @@ button:active {
     text-decoration: underline;
 }
 
-/* Product Identity Block (shrinks cleanly first if text scale is XL/XXL) */
+/* Product Identity Block (shrinks cleanly first at XL/XXL) */
 .lbl-product-block {
     flex: 1 1 auto;
     min-height: 0;
@@ -1030,14 +948,18 @@ button:active {
 .lbl-rego,
 .lbl-book,
 .lbl-consignment,
-.lbl-storage-info,
-.lbl-bundle-tag {
+.lbl-bundle-line {
     overflow-wrap: anywhere;
     word-break: break-word;
 }
 
-.lbl-consignment,
-.lbl-storage-info {
+.lbl-bundle-line {
+    border-top: 0.8px dotted #000000;
+    margin-top: 0.4mm;
+    padding-top: 0.3mm;
+}
+
+.lbl-consignment {
     border-top: 0.8px dashed #000000;
     margin-top: 0.6mm;
     padding-top: 0.5mm;
@@ -1072,6 +994,16 @@ button:active {
     overflow-wrap: anywhere;
 }
 
+.lbl-tax {
+    font-size: clamp(5.6pt, calc(6.5pt * var(--lbl-text-scale)), 8.6pt);
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    color: #111111;
+    text-transform: uppercase;
+    line-height: 1.05;
+    margin-top: 0.3mm;
+}
+
 .lbl-ribbon {
     display: inline-block;
     margin-top: 0.5mm;
@@ -1097,9 +1029,7 @@ button:active {
     width: 100%;
 }
 
-#lbl-barcode,
 #render-arm-barcode svg,
-#render-tech-barcode svg,
 .lbl-barcode-svg {
     width: 100%;
     max-width: calc(var(--label-canvas-width) - 4mm);
@@ -1108,31 +1038,13 @@ button:active {
     shape-rendering: crispEdges;
 }
 
-#lbl-barcode.barcode-compact,
 .barcode-compact {
     height: 22px !important;
 }
 
-#lbl-barcode.qr-mode,
 .qr-mode {
     width: 24mm !important;
     height: 24mm !important;
-}
-
-/* Pure HTML/CSS Fallback Barcode Containers (if enabled) */
-.html-barcode-1d {
-    display: flex;
-    width: 100%;
-    max-width: calc(var(--label-canvas-width) - 4mm);
-    height: 32px;
-    background: #ffffff;
-}
-
-.html-barcode-2d {
-    display: grid;
-    width: 22mm;
-    height: 22mm;
-    background: #ffffff;
 }
 
 .lbl-sku {
@@ -1146,11 +1058,22 @@ button:active {
     max-width: 100%;
 }
 
+.lbl-staff-footer {
+    flex: 0 0 auto;
+    font-size: clamp(5pt, calc(5.8pt * var(--lbl-text-scale)), 7.6pt);
+    font-weight: 700;
+    color: #222222;
+    letter-spacing: 0.3px;
+    padding: 0 1mm 0.8mm;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+    line-height: 1.1;
+}
+
 /* --------------------------------------------------------------------- */
 /* 5. LABEL LAYOUT THEMES (STANDARD, COMPACT, BOLD PRICE, DUAL RECEIPT)  */
 /* --------------------------------------------------------------------- */
 
-/* Compact Grid Tag (tightened for accessories, ammo & 80mm rolls) */
 .style-compact .lbl-header {
     padding: 1.2mm 1mm;
     font-size: clamp(6.5pt, calc(7.2pt * var(--lbl-text-scale)), 9.5pt);
@@ -1174,7 +1097,7 @@ button:active {
 }
 
 .style-compact .lbl-consignment,
-.style-compact .lbl-storage-info {
+.style-compact .lbl-bundle-line {
     grid-column: 1 / -1;
 }
 
@@ -1182,9 +1105,7 @@ button:active {
     font-size: clamp(13.5pt, calc(16.5pt * var(--lbl-text-scale)), 21pt);
 }
 
-.style-compact #lbl-barcode,
-.style-compact .lbl-barcode-svg,
-.style-compact .html-barcode-1d {
+.style-compact .lbl-barcode-svg:not(.qr-mode) {
     height: 24px;
 }
 
@@ -1205,24 +1126,22 @@ button:active {
 .style-boldprice .lbl-product-block { order: 3; }
 .style-boldprice .lbl-id-group { order: 4; }
 .style-boldprice .lbl-barcode-container { order: 5; }
+.style-boldprice .lbl-staff-footer { order: 6; }
 
-/* Dual-Column 72mm Receipt Layout */
-.style-receipt-dual .lbl-id-group,
-.roll-72-receipt .lbl-id-group {
+/* Dual-Column 72mm Receipt Layout (toggled via Settings) */
+.style-receipt-dual .lbl-id-group {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0.5mm 2.5mm;
 }
 
 .style-receipt-dual .lbl-consignment,
-.style-receipt-dual .lbl-storage-info,
-.roll-72-receipt .lbl-consignment,
-.roll-72-receipt .lbl-storage-info {
+.style-receipt-dual .lbl-bundle-line {
     grid-column: 1 / -1;
 }
 
 /* --------------------------------------------------------------------- */
-/* 6. SETTINGS MODAL, AUTH OVERLAY & TOAST NOTIFICATIONS                 */
+/* 6. SETTINGS MODAL & TOAST NOTIFICATIONS                               */
 /* --------------------------------------------------------------------- */
 
 .modal-overlay {
@@ -1327,50 +1246,6 @@ button:active {
     color: var(--text-main);
 }
 
-/* Auth Screen (kept styled if re-enabled later) */
-.auth-wrapper {
-    position: fixed;
-    inset: 0;
-    background: var(--bg-page);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-    z-index: 2000;
-}
-
-.auth-box {
-    width: 100%;
-    max-width: 360px;
-    background: var(--bg-card);
-    border: 1px solid var(--border-color);
-    border-radius: 10px;
-    padding: 28px 24px;
-    box-shadow: var(--shadow-card);
-    text-align: center;
-}
-
-.auth-input {
-    margin: 14px 0 10px;
-    text-align: center;
-    font-size: 1.2rem;
-    letter-spacing: 6px;
-}
-
-.auth-error {
-    color: var(--danger);
-    font-size: 12px;
-    font-weight: 700;
-    min-height: 18px;
-    margin-top: 8px;
-}
-
-.auth-footer {
-    margin-top: 16px;
-    font-size: 11px;
-    color: var(--text-muted);
-}
-
 /* Toast Notification */
 .toast-notification {
     position: fixed;
@@ -1424,10 +1299,15 @@ button:active {
         flex-direction: column;
         gap: 0;
     }
+
+    .shared-drawers-wrap {
+        padding: 0 12px;
+        margin-top: 12px;
+    }
 }
 
 /* --------------------------------------------------------------------- */
-/* 8. STRICT THERMAL PRINT ENGINE (ZERO BLANK-LEAD FIX)                  */
+/* 8. STRICT THERMAL PRINT ENGINE (ZERO BLANK-LEAD & BATCH-SAFE)         */
 /* --------------------------------------------------------------------- */
 
 @media screen {
@@ -1439,9 +1319,8 @@ button:active {
 @media print {
     /*
      * Fallback page box for Brother 62mm x 100mm.
-     * Browsers cannot read CSS vars inside @page size — update dynamically
-     * from app.js via a <style id="dynamic-page-size"> tag when changing rolls
-     * (e.g. 62mm 80mm or 72mm 80mm).
+     * Browsers cannot evaluate CSS variables in @page size — app.js updates
+     * <style id="dynamic-page-size"> whenever the roll profile changes.
      */
     @page {
         size: 62mm 100mm;
@@ -1464,17 +1343,16 @@ button:active {
         print-color-adjust: exact !important;
     }
 
-    /* Hide EVERY top-level node except #print-root so nothing pushes labels down */
+    /* Hide every top-level element except #print-root so nothing pushes tags down */
     body > *:not(#print-root),
     .no-print {
         display: none !important;
     }
 
+    /* Static positioning avoids Chromium clipping page 2+ on batch prints */
     #print-root {
         display: block !important;
-        position: absolute !important;
-        top: 0 !important;
-        left: 0 !important;
+        position: static !important;
         width: var(--page-width) !important;
         margin: 0 !important;
         padding: 0 !important;
@@ -1484,7 +1362,7 @@ button:active {
 
     .print-page {
         width: var(--page-width) !important;
-        height: var(--page-height) !important;
+        height: calc(var(--page-height) - 0.3mm) !important;
         margin: 0 !important;
         padding: var(--print-offset-y) 0 0 var(--print-offset-x) !important;
         display: flex !important;
@@ -1499,22 +1377,19 @@ button:active {
         transform: none !important;
     }
 
-    /* Stop an extra blank strip from feeding after the last copy */
+    /* Prevent extra blank feed after the final copy */
     .print-page:last-child {
         page-break-after: auto !important;
         break-after: auto !important;
     }
 
-    #print-root #label-preview,
-    #print-root #preview-armoury,
-    #print-root #preview-tech,
     #print-root .label-canvas {
         display: flex !important;
         width: var(--label-canvas-width) !important;
         max-width: var(--label-canvas-width) !important;
         min-width: var(--label-canvas-width) !important;
-        height: calc(var(--label-canvas-height) - var(--print-offset-y)) !important;
-        max-height: calc(var(--label-canvas-height) - var(--print-offset-y)) !important;
+        height: calc(var(--label-canvas-height) - var(--print-offset-y) - 0.3mm) !important;
+        max-height: calc(var(--label-canvas-height) - var(--print-offset-y) - 0.3mm) !important;
         min-height: 0 !important;
         margin: 0 auto !important;
         padding: 0 !important;
@@ -1524,15 +1399,13 @@ button:active {
         overflow: hidden !important;
     }
 
-    /* Keep ID box unfilled to save thermal head wear */
+    /* Unfilled ID box saves thermal printhead wear */
     .lbl-id-group {
         background: transparent !important;
     }
 
-    /* Preserve sharp edges on inverted header/badges and barcodes */
     .lbl-header,
     .lbl-badge-cond,
-    .lbl-badge-ribbon,
     .lbl-ribbon,
     .lbl-badge-storage {
         -webkit-print-color-adjust: exact !important;
@@ -1540,7 +1413,6 @@ button:active {
     }
 
     svg,
-    #lbl-barcode,
     .lbl-barcode-svg {
         shape-rendering: crispEdges !important;
     }
