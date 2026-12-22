@@ -1,8 +1,16 @@
+/* ===================================================================== */
+/* CyanLabel v6.8 — Armoury & Tech Sales Thermal Label Suite             */
+/* Calibrated for Brother QL-700 (62mm continuous: 56mm–58mm printable)  */
+/* and 72mm Thermal Receipt Rolls (80mm / 100mm / auto lengths)          */
+/* ===================================================================== */
+
 :root {
+    /* UI Theme Tokens (Light Default) */
     --bg-page: #f1f5f9;
     --bg-card: #ffffff;
     --bg-field: #ffffff;
     --bg-preview-pane: #f8fafc;
+    --bg-subtle: #f1f5f9;
     --text-main: #0f172a;
     --text-muted: #64748b;
     --border-color: #cbd5e1;
@@ -10,8 +18,30 @@
     --primary-btn: #0f172a;
     --primary-btn-hover: #334155;
     --accent: #0ea5e9;
+    --accent-hover: #0284c7;
+    --danger: #ef4444;
+    --danger-hover: #dc2626;
+    --success: #16a34a;
+    --warning: #d97706;
+    --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.08);
+    --shadow-modal: 0 20px 50px rgba(15, 23, 42, 0.28);
+
+    /* Dynamic Thermal Hardware & Layout Variables */
+    /* Brother 62mm tape has ~58mm printable head; 56mm prevents right-edge clip */
+    --page-width: 62mm;
+    --page-height: 100mm;
     --label-canvas-width: 56mm;
-    --label-canvas-height: 80mm;
+    --label-canvas-height: 100mm;
+
+    /* v6.8 Adjustable Label Typography Scale (0.9 to 1.4) */
+    --lbl-text-scale: 1;
+
+    /* v6.8 Micro-Calibration Offsets (adjust from Settings if needed) */
+    --print-offset-x: 0mm;
+    --print-offset-y: 0mm;
+
+    /* Optional on-screen preview zoom (does NOT affect @media print) */
+    --preview-zoom: 1;
 }
 
 body.dark-theme {
@@ -19,44 +49,53 @@ body.dark-theme {
     --bg-card: #151d2f;
     --bg-field: #1e293b;
     --bg-preview-pane: #0f172a;
+    --bg-subtle: #1e293b;
     --text-main: #f8fafc;
     --text-muted: #94a3b8;
     --border-color: #334155;
     --input-border: #475569;
     --primary-btn: #38bdf8;
     --primary-btn-hover: #0284c7;
+    --shadow-card: 0 8px 28px rgba(0, 0, 0, 0.45);
+    --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.65);
 }
-body.dark-theme .btn-primary { color: #0b0f19; }
 
-* { box-sizing: border-box; margin: 0; padding: 0; }
-body { 
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; 
-    background: var(--bg-page); 
-    color: var(--text-main); 
+body.dark-theme .btn-primary {
+    color: #0b0f19;
+}
+
+/* Base Reset */
+*, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html, body {
+    min-height: 100%;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg-page);
+    color: var(--text-main);
     line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
 }
 
-.toast-notification {
-    position: fixed;
-    top: 20px;
-    right: 20px;
-    background: #0f172a;
-    color: #38bdf8;
-    border: 1px solid #38bdf8;
-    padding: 10px 18px;
-    border-radius: 6px;
-    font-size: 13px;
-    font-weight: 700;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.2);
-    z-index: 2000;
-    opacity: 0;
-    transform: translateY(-10px);
-    transition: opacity 0.25s, transform 0.25s;
-    pointer-events: none;
+[hidden],
+.hidden,
+.is-hidden {
+    display: none !important;
 }
-.toast-notification.show { opacity: 1; transform: translateY(0); }
 
-.input-error { border-color: #ef4444 !important; background-color: #fef2f2 !important; outline: none; }
+/* --------------------------------------------------------------------- */
+/* 1. MAIN APP SHELL & HEADER                                            */
+/* --------------------------------------------------------------------- */
+
+.app-layout {
+    width: 100%;
+}
 
 .app-container {
     display: flex;
@@ -64,192 +103,1445 @@ body {
     max-width: 1320px;
     margin: 20px auto;
     background: var(--bg-card);
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-    border-radius: 8px;
+    box-shadow: var(--shadow-card);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
     overflow: hidden;
 }
 
-.form-section { flex: 1 1 540px; padding: 25px 30px; border-right: 1px solid var(--border-color); }
-.preview-section { flex: 1 1 420px; padding: 25px 30px; background: var(--bg-preview-pane); display: flex; flex-direction: column; align-items: center; }
-
-.header-title-wrap { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-.header-brand h2 { color: var(--text-main); font-size: 1.4rem; font-weight: 800; letter-spacing: -0.3px; text-transform: none; margin: 0; display:flex; align-items:center; gap:6px;}
-
-.module-dropdown {
-    background: transparent;
-    border: none;
-    color: var(--accent);
-    font-size: 0.8em;
-    font-weight: 600;
-    cursor: pointer;
-    outline: none;
-    font-family: inherit;
-    padding: 0;
-    appearance: none;
-    -webkit-appearance: none;
+.form-section {
+    flex: 1 1 560px;
+    padding: 24px 28px;
+    border-right: 1px solid var(--border-color);
+    min-width: 0;
 }
-.module-dropdown:hover { color: #0284c7; }
 
-.header-controls { display: flex; gap: 8px; align-items: center; }
+.preview-section {
+    flex: 1 1 400px;
+    padding: 24px 28px;
+    background: var(--bg-preview-pane);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+}
+
+.header-brand {
+    margin-bottom: 18px;
+}
+
+.header-title-wrap {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.header-brand h2 {
+    color: var(--text-main);
+    font-size: 1.4rem;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    line-height: 1.15;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.header-sub {
+    font-size: 0.8em;
+    font-weight: 700;
+    color: var(--accent);
+}
+
+.version-pill {
+    font-size: 0.68rem;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    color: var(--text-muted);
+    letter-spacing: 0.3px;
+}
+
+.header-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+/* Unobtrusive Module Switcher (Armoury / Tech Sales) */
+.module-selector,
+select.module-selector {
+    width: auto;
+    min-width: 130px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    border-radius: 5px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-field);
+    color: var(--text-main);
+    cursor: pointer;
+}
+
+.module-selector:focus {
+    border-color: var(--accent);
+    outline: none;
+}
+
+/* Legacy top nav compatibility (if used) */
+.app-nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px 24px;
+    background: var(--bg-card);
+    border-bottom: 1px solid var(--border-color);
+}
+
+.nav-modules {
+    display: flex;
+    gap: 6px;
+}
+
+.nav-tab {
+    background: transparent;
+    color: var(--text-muted);
+    border: 1px solid transparent;
+    padding: 7px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.nav-tab.active {
+    background: var(--bg-subtle);
+    color: var(--text-main);
+    border-color: var(--border-color);
+}
+
+.nav-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.user-badge {
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 4px;
+    background: var(--bg-subtle);
+    color: var(--text-muted);
+    border: 1px solid var(--border-color);
+}
+
+/* Optional module containers */
+.app-module {
+    display: none;
+}
+
+.app-module.active {
+    display: block;
+}
+
+h3 {
+    margin-bottom: 12px;
+    color: var(--text-muted);
+    font-size: 1rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+/* --------------------------------------------------------------------- */
+/* 2. FORM CONTROLS, FIELDSETS & QOL WIDGETS                             */
+/* --------------------------------------------------------------------- */
+
+fieldset {
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 12px 14px 14px;
+    margin-bottom: 14px;
+    background: var(--bg-card);
+}
+
+legend {
+    font-weight: 800;
+    color: var(--text-main);
+    padding: 0 7px;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+}
+
+.form-group {
+    margin-bottom: 11px;
+    width: 100%;
+    min-width: 0;
+}
+
+.form-group:last-child {
+    margin-bottom: 0;
+}
+
+.form-row {
+    display: flex;
+    gap: 11px;
+}
+
+.form-row .form-group {
+    flex: 1 1 0;
+}
+
+.form-check-inline {
+    margin: 4px 0 8px;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+}
+
+.form-check-inline input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+}
+
+.label-row label {
+    margin-bottom: 0;
+}
+
+label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.req-star {
+    color: var(--danger);
+}
+
+input[type="text"],
+input[type="number"],
+input[type="password"],
+input[type="search"],
+textarea,
+select {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--input-border);
+    border-radius: 5px;
+    font-size: 13.5px;
+    font-family: inherit;
+    color: var(--text-main);
+    background: var(--bg-field);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+input[type="text"]:focus,
+input[type="number"]:focus,
+input[type="password"]:focus,
+input[type="search"]:focus,
+textarea:focus,
+select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.2);
+}
+
+.uppercase-field {
+    text-transform: uppercase;
+}
+
+.input-with-btn {
+    display: flex;
+    gap: 5px;
+    align-items: stretch;
+}
+
+.input-with-btn input {
+    flex: 1;
+}
+
+.input-with-btn button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+/* Quick Discount Presets */
+.discount-presets,
+.quick-discounts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 6px;
+}
+
+.btn-discount {
+    background: var(--bg-subtle);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    padding: 4px 8px;
+    font-size: 11px;
+    font-weight: 800;
+    border-radius: 4px;
+}
+
+.btn-discount:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+/* Internal Margin / Cost Tracker (never printed) */
+.margin-readout,
+.margin-display {
+    margin-top: 8px;
+    padding: 6px 10px;
+    border-radius: 5px;
+    background: var(--bg-subtle);
+    border: 1px dashed var(--border-color);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.margin-positive { color: var(--success); }
+.margin-negative { color: var(--danger); }
+
+/* Owner / Consignment / Gun Storage Group */
+#consignment-group,
+.owner-contact-group {
+    margin-top: 10px;
+    padding: 10px 11px;
+    border-radius: 5px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+}
+
+#bundle-row {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--border-color);
+}
+
+/* Inline Preset Manager Row */
+.preset-bar {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 14px;
+    padding: 8px 10px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+}
+
+.preset-bar select {
+    flex: 1;
+    padding: 6px 8px;
+    font-size: 12.5px;
+}
+
+/* Buttons */
+.button-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+button {
+    padding: 9px 14px;
+    border: none;
+    border-radius: 5px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.08s ease;
+}
+
+button:active {
+    transform: translateY(1px);
+}
+
+.btn-primary {
+    background: var(--primary-btn);
+    color: #ffffff;
+    flex: 2 1 100%;
+    font-size: 14.5px;
+    padding: 12px 16px;
+    letter-spacing: 0.3px;
+}
+
+.btn-primary:hover {
+    background: var(--primary-btn-hover);
+}
+
+.btn-secondary {
+    background: #64748b;
+    color: #ffffff;
+    flex: 1 1 140px;
+}
+
+.btn-secondary:hover {
+    background: #475569;
+}
+
+.btn-tertiary {
+    background: transparent;
+    color: var(--text-muted);
+    border: 1px solid var(--border-color);
+    flex: 1 1 100px;
+}
+
+.btn-tertiary:hover {
+    color: var(--text-main);
+    border-color: var(--accent);
+}
+
+.btn-danger {
+    background: var(--danger);
+    color: #ffffff;
+}
+
+.btn-danger:hover {
+    background: var(--danger-hover);
+}
 
 .btn-icon {
     background: transparent;
     border: 1px solid var(--border-color);
     color: var(--text-muted);
-    padding: 6px 12px;
-    border-radius: 4px;
+    padding: 6px 10px;
+    border-radius: 5px;
     font-size: 12px;
     font-weight: 700;
-    cursor: pointer;
-    transition: 0.15s;
 }
-.btn-icon:hover, .btn-icon:focus { color: var(--text-main); border-color: var(--accent); outline: none; }
-select.btn-icon { appearance: none; -webkit-appearance: none; }
 
-fieldset { border: 1px solid var(--border-color); border-radius: 6px; padding: 12px 14px; margin-bottom: 14px; background: var(--bg-card); }
-legend { font-weight: 700; color: var(--text-main); padding: 0 6px; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; }
+.btn-icon:hover {
+    color: var(--text-main);
+    border-color: var(--accent);
+}
 
-.form-group { margin-bottom: 12px; width: 100%; }
-.form-row { display: flex; gap: 12px; }
-.form-row .form-group { flex: 1; }
-
-.form-check-inline { margin: 4px 0 8px; font-size: 13px; color: var(--text-muted); display: flex; align-items: center; }
-.form-check-inline input { margin-right: 6px; cursor: pointer; }
-
-/* Quick Discount Bar */
-.quick-discount-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-bottom: 10px;
-    background: rgba(14, 165, 233, 0.06);
-    padding: 6px 10px;
+.btn-subtle {
+    background: transparent;
+    color: var(--text-muted);
+    border: 1px dashed var(--border-color);
+    padding: 4px 10px;
+    font-size: 11.5px;
+    font-weight: 700;
     border-radius: 4px;
 }
-.quick-disc-label { font-size: 11px; font-weight: 700; color: var(--accent); text-transform: uppercase; }
-.btn-disc { background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-main); padding: 3px 7px; font-size: 11.5px; border-radius: 3px; cursor: pointer; }
-.btn-disc:hover { border-color: var(--accent); color: var(--accent); }
 
-label { display: block; margin-bottom: 4px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
-.req-star { color: #ef4444; }
-
-input[type="text"], input[type="number"], select {
-    width: 100%; padding: 8px 10px; border: 1px solid var(--input-border); border-radius: 4px; font-size: 13.5px; font-family: inherit; color: var(--text-main); background: var(--bg-field); box-sizing: border-box;
+.btn-subtle:hover {
+    border-color: var(--accent);
+    color: var(--text-main);
 }
-.uppercase-field { text-transform: uppercase; }
 
-.button-group { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
-button { padding: 10px 14px; border: none; border-radius: 4px; font-size: 13px; font-weight: 700; cursor: pointer; transition: 0.15s ease-in-out; }
-.btn-primary { background: var(--primary-btn); color: white; flex: 2 1 100%; font-size: 15px; padding: 12px; }
-.btn-primary:hover { background: var(--primary-btn-hover); }
-.btn-secondary { background: #64748b; color: white; flex: 1; border-radius: 4px; font-size: 13px; font-weight: 700; cursor: pointer; border: none; }
-.btn-secondary:hover { background: #475569; }
+.btn-text {
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 11.5px;
+    font-weight: 700;
+    border: none;
+    padding: 2px 6px;
+}
 
-.batch-badge { display: inline-block; background: #fff; color: var(--accent); border-radius: 50%; padding: 2px 6px; font-size: 10px; margin-left: 5px; font-weight: 900; }
-.batch-badge.hidden { display: none; }
+.btn-text:hover {
+    color: var(--accent);
+}
 
-.utility-button-row { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border-color); }
-.utility-label { font-size: 11.5px; color: var(--text-muted); font-weight: 600; }
-.btn-subtle { background: transparent; color: var(--text-muted); border: 1px dashed var(--border-color); padding: 6px 12px; font-size: 12px; }
-.btn-subtle:hover { border-color: var(--accent); color: var(--text-main); }
-.btn-text { background: transparent; color: var(--text-muted); font-size: 11.5px; cursor: pointer; border: none; padding: 2px 6px; }
-.btn-text:hover { color: var(--accent); }
+.btn-text-danger:hover {
+    color: var(--danger);
+}
 
-.brand-footer { margin-top: 25px; padding-top: 15px; border-top: 1px solid var(--border-color); font-size: 12px; color: var(--text-muted); text-align: center; }
-.brand-footer a { color: #0284c7; font-weight: 700; text-decoration: none; }
+/* Sample Tests Row */
+.utility-button-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-color);
+}
 
-.history-container { width: 100%; margin-top: 20px; padding-top: 15px; border-top: 1px solid var(--border-color); }
-.history-header { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 12px; text-transform: uppercase; color: var(--text-muted); }
-.history-actions { display: flex; gap: 8px; }
-.history-list { max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
-.history-item { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 4px; padding: 6px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
-.history-title { font-weight: 700; color: var(--text-main); }
-.history-sub { font-size: 11px; color: var(--text-muted); }
-.history-empty { font-size: 11.5px; color: var(--text-muted); text-align: center; padding: 10px 0; }
+.utility-label {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin-right: 2px;
+}
 
-/* -------------------------------------------------- */
-/* PHYSICAL THERMAL LABEL CANVAS                      */
-/* -------------------------------------------------- */
-.preview-wrapper { 
-    background: #ffffff !important; 
-    padding: 12px; 
-    border: 2px solid #000;
-    box-shadow: 0 4px 25px rgba(0, 0, 0, 0.15); 
-    display: flex !important;
+/* Footer */
+.brand-footer {
+    margin-top: 22px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border-color);
+    font-size: 11.5px;
+    color: var(--text-muted);
+    text-align: center;
+    letter-spacing: 0.2px;
+}
+
+.brand-footer a {
+    color: var(--accent);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.brand-footer a:hover {
+    text-decoration: underline;
+}
+
+/* --------------------------------------------------------------------- */
+/* 3. PREVIEW PANE, DYNAMIC ROLL WRAPPER & HISTORY / BATCH QUEUE         */
+/* --------------------------------------------------------------------- */
+
+.preview-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+/* Dynamic preview wrapper resizes automatically to selected roll profile */
+.preview-wrapper {
+    background: #ffffff !important;
+    padding: 2.5mm;
+    border: 2px solid #0f172a;
+    border-radius: 3px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    width: calc(var(--page-width) + 5mm + 4px);
+    max-width: 100%;
+    min-height: calc(var(--label-canvas-height) + 5mm + 4px);
+    margin: 0 auto;
+    overflow: hidden;
+    transform: scale(var(--preview-zoom));
+    transform-origin: top center;
+    transition: width 0.2s ease, min-height 0.2s ease;
+}
+
+/* Roll Profile Helper Classes */
+.roll-62x80 {
+    --page-width: 62mm;
+    --page-height: 80mm;
+    --label-canvas-width: 56mm;
+    --label-canvas-height: 80mm;
+}
+
+.roll-62x100 {
+    --page-width: 62mm;
+    --page-height: 100mm;
+    --label-canvas-width: 56mm;
+    --label-canvas-height: 100mm;
+}
+
+.roll-72-receipt {
+    --page-width: 72mm;
+    --page-height: 80mm;
+    --label-canvas-width: 68mm;
+    --label-canvas-height: 80mm;
+}
+
+.preview-hint {
+    margin-top: 10px;
+    font-size: 11.5px;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.preview-warning {
+    margin-top: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--warning);
+    text-align: center;
+}
+
+/* Recent History & Batch Queue Drawers */
+.history-container,
+.batch-container {
+    width: 100%;
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border-color);
+}
+
+.history-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 11.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+}
+
+.history-actions {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.history-list {
+    max-height: 190px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.history-item,
+.batch-item {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    padding: 7px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.history-item:hover,
+.batch-item:hover {
+    border-color: var(--accent);
+    background: rgba(14, 165, 233, 0.06);
+}
+
+.history-meta {
+    min-width: 0;
+    flex: 1;
+}
+
+.history-title {
+    font-weight: 800;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.history-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.history-empty {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    text-align: center;
+    padding: 12px 0;
+}
+
+.batch-item-qty {
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+}
+
+/* --------------------------------------------------------------------- */
+/* 4. PHYSICAL THERMAL LABEL CANVAS (SCALABLE v6.8)                      */
+/* --------------------------------------------------------------------- */
+
+/* NOTE: No !important on display so module switching cleanly hides inactive labels */
+#label-preview,
+#preview-armoury,
+#preview-tech,
+.label-canvas {
+    width: var(--label-canvas-width);
+    max-width: var(--label-canvas-width);
+    min-width: var(--label-canvas-width);
+    height: var(--label-canvas-height);
+    min-height: var(--label-canvas-height);
+    max-height: var(--label-canvas-height);
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-family: Arial, Helvetica, sans-serif;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    text-align: center;
+    overflow: hidden;
+    margin: 0 auto;
+    position: relative;
+}
+
+/* v6.8 Adjustable Text Size Presets */
+.lbl-size-sm,  .text-sm  { --lbl-text-scale: 0.9;  }
+.lbl-size-md,  .text-md  { --lbl-text-scale: 1;    }
+.lbl-size-lg,  .text-lg  { --lbl-text-scale: 1.14; }
+.lbl-size-xl,  .text-xl  { --lbl-text-scale: 1.28; }
+.lbl-size-xxl, .text-xxl { --lbl-text-scale: 1.4;  }
+
+/* Optional Font Variants (clean defaults if unused) */
+.font-clean   { font-family: Arial, Helvetica, sans-serif; }
+.font-thermal { font-family: Consolas, "Lucida Console", "Liberation Mono", monospace; }
+.font-stamp   { font-family: "Courier New", Courier, monospace; }
+
+/* Vector-sharp Thermal Darkness Boost (avoids blurry CSS filter rasterization) */
+[data-darkness="bold"] .lbl-manufacturer,
+[data-darkness="bold"] .lbl-specs,
+[data-darkness="bold"] .lbl-printed-notes,
+[data-darkness="bold"] .lbl-id-group,
+[data-darkness="bold"] .lbl-sku {
+    font-weight: 900 !important;
+}
+
+[data-darkness="bold"] .lbl-id-group,
+[data-darkness="bold"] .lbl-badge-cat,
+[data-darkness="bold"] .lbl-badge-cond {
+    border-width: 1.8px !important;
+}
+
+/* Header Banner (Inverted Solid Black for Crisp Thermal Contrast) */
+.lbl-header {
+    flex: 0 0 auto;
+    background: #000000 !important;
+    color: #ffffff !important;
+    font-size: clamp(7pt, calc(8pt * var(--lbl-text-scale)), 11.5pt);
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    padding: 1.8mm 1.5mm;
+    width: 100%;
+    text-transform: uppercase;
+    line-height: 1.1;
+    overflow-wrap: break-word;
+}
+
+/* Tech Sales Distinction (High-contrast greyscale safe on B&W thermal heads) */
+.tech-theme .lbl-header,
+.lbl-header-tech {
+    background: #0284c7 !important;
+    color: #ffffff !important;
+}
+
+/* Top Badges Row: Category | Ribbon | Condition */
+.lbl-top-badges {
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1mm;
+    padding: 1.2mm 0.8mm 0;
+    font-size: clamp(5.8pt, calc(6.8pt * var(--lbl-text-scale)), 8.8pt);
+    font-weight: 900;
+    min-height: 4.5mm;
+    width: 100%;
+}
+
+.lbl-badge-cat {
+    border: 1.3px solid #000000;
+    background: #ffffff;
+    color: #000000;
+    padding: 0.35mm 1.4mm;
+    border-radius: 2px;
+    text-transform: uppercase;
+    line-height: 1.05;
+    white-space: nowrap;
+}
+
+.lbl-badge-ribbon {
+    background: #000000 !important;
+    color: #ffffff !important;
+    padding: 0.4mm 1.6mm;
+    border-radius: 2px;
+    font-size: clamp(5.6pt, calc(6.5pt * var(--lbl-text-scale)), 8.4pt);
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    line-height: 1.05;
+    white-space: nowrap;
+}
+
+.lbl-badge-cond {
+    border: 1.3px solid #000000;
+    background: #000000 !important;
+    color: #ffffff !important;
+    padding: 0.35mm 1.4mm;
+    border-radius: 2px;
+    text-transform: uppercase;
+    line-height: 1.05;
+    white-space: nowrap;
+}
+
+/* Distinct Condition Badge Modifiers (v6.8: Gun Storage replaces plain Storage) */
+.lbl-badge-cond.cond-new {
+    background: #ffffff !important;
+    color: #000000 !important;
+}
+
+.lbl-badge-cond.cond-used,
+.lbl-badge-cond.cond-exdemo {
+    background: #000000 !important;
+    color: #ffffff !important;
+}
+
+.lbl-badge-cond.cond-consignment {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: 1.5px dashed #000000;
+}
+
+.lbl-badge-cond.cond-storage,
+.lbl-badge-storage {
+    background: #000000 !important;
+    color: #ffffff !important;
+    border: 1.5px double #ffffff;
+    outline: 1px solid #000000;
+    letter-spacing: 0.4px;
+}
+
+.lbl-badge-cond.cond-asis,
+.lbl-badge-cond.cond-parts {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: 1.6px solid #000000;
+    text-decoration: underline;
+}
+
+/* Product Identity Block (shrinks cleanly first if text scale is XL/XXL) */
+.lbl-product-block {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0.8mm 0.8mm 0.4mm;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
     justify-content: center;
     align-items: center;
+    overflow: hidden;
+}
+
+.lbl-manufacturer {
+    font-size: clamp(7pt, calc(8.4pt * var(--lbl-text-scale)), 11.5pt);
+    font-weight: 800;
+    color: #111111;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    line-height: 1.1;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.lbl-model {
+    font-size: clamp(9pt, calc(11pt * var(--lbl-text-scale)), 15pt);
+    font-weight: 900;
+    text-transform: uppercase;
+    margin: 0.5mm 0;
+    line-height: 1.12;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    color: #000000;
+}
+
+.lbl-specs {
+    font-size: clamp(6.2pt, calc(7.3pt * var(--lbl-text-scale)), 10pt);
+    font-weight: 800;
+    text-transform: uppercase;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    color: #000000;
+    line-height: 1.2;
+}
+
+.lbl-printed-notes {
+    font-size: clamp(5.8pt, calc(6.5pt * var(--lbl-text-scale)), 8.8pt);
+    font-weight: 700;
+    font-style: italic;
+    color: #111111;
+    margin-top: 0.8mm;
+    border-top: 0.8px dotted #000000;
+    padding-top: 0.5mm;
     width: 100%;
-    max-width: calc(var(--label-canvas-width) + 25mm); 
-    box-sizing: border-box; 
-    margin: 0 auto;
-}
-.preview-hint { margin-top: 8px; font-size: 11.5px; color: var(--text-muted); text-align: center; }
-
-.label-canvas {
-    width: var(--label-canvas-width) !important; 
-    max-width: var(--label-canvas-width) !important; 
-    min-width: var(--label-canvas-width) !important; 
-    height: var(--label-canvas-height); 
-    min-height: var(--label-canvas-height); 
-    max-height: var(--label-canvas-height); 
-    background: #ffffff !important; 
-    color: #000000 !important; 
-    font-family: Consolas, "Courier New", monospace !important; 
-    padding: 0; 
-    box-sizing: border-box; 
-    flex-direction: column; 
-    justify-content: space-between; 
-    text-align: center; 
-    overflow: hidden; 
-    margin: 0 auto;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    line-height: 1.18;
 }
 
-.lbl-header { background: #000000 !important; color: #ffffff !important; font-size: 8.5pt; font-weight: 900; letter-spacing: 0.6px; padding: 2mm 0; width: 100%; box-sizing: border-box; text-transform: uppercase; text-align: center; }
-.lbl-top-badges { display: flex; justify-content: space-between; align-items: center; padding: 1.2mm 0.8mm 0; font-size: 7.2pt; font-weight: 800; min-height: 4.5mm; box-sizing: border-box; width: 100%; }
-.lbl-badge-cat { border: 1.1px solid #000; padding: 0.2mm 1.4mm; border-radius: 2px; text-transform: uppercase; color: #000; line-height: 1; white-space: nowrap; }
-.lbl-badge-cond { border: 1.1px solid #000; background: #000; color: #fff; padding: 0.2mm 1.4mm; border-radius: 2px; text-transform: uppercase; line-height: 1; white-space: nowrap; }
+/* Identification / Registry / Owner Box */
+.lbl-id-group {
+    flex: 0 0 auto;
+    margin: 0.8mm 0 0;
+    padding: 1mm 1.2mm;
+    border: 1.1px solid #000000;
+    border-radius: 2px;
+    font-size: clamp(5.8pt, calc(6.8pt * var(--lbl-text-scale)), 9.2pt);
+    font-weight: 800;
+    line-height: 1.28;
+    text-align: left;
+    background: #fafafa;
+    color: #000000;
+    width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
 
-.lbl-product-block { padding: 0.4mm 0.8mm 0; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; text-align: center;}
-.lbl-manufacturer { font-size: 9pt; font-weight: 800; color: #111; text-transform: uppercase; line-height: 1.1; max-width: 100%; word-break: break-word; }
-.lbl-model { font-size: 11.5pt; font-weight: 900; text-transform: uppercase; margin: 0.4mm 0; line-height: 1.15; max-width: 100%; word-break: break-word; color: #000; }
-.lbl-specs { font-size: 7.5pt; font-weight: 800; text-transform: uppercase; max-width: 100%; word-break: break-word; color: #000; line-height: 1.2; }
-.lbl-printed-notes { font-size: 6.8pt; font-weight: 700; font-style: italic; color: #111; margin-top: 0.6mm; border-top: 1px dotted #000; padding-top: 0.5mm; max-width: 100%; word-break: break-word; }
+.lbl-serial,
+.lbl-rego,
+.lbl-book,
+.lbl-consignment,
+.lbl-storage-info,
+.lbl-bundle-tag {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
 
-.lbl-id-group { margin: 1mm 0 0; padding: 1mm; border: 1px solid #000; border-radius: 2px; font-size: 7.2pt; font-weight: 800; line-height: 1.25; text-align: left; background: #fafafa; color: #000; box-sizing: border-box; width: 100%; word-break: break-all; }
-.lbl-pricing-zone { margin: 0.4mm 0; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; }
-.lbl-was-price { font-size: 9pt; font-weight: 800; text-decoration: line-through; color: #333; line-height: 1; }
-.lbl-price { font-size: 21pt; font-weight: 900; color: #000; line-height: 1.05; letter-spacing: -0.5px; }
-.lbl-tax-line { font-size: 6.8pt; font-weight: 700; color: #444; text-transform: uppercase; letter-spacing: 0.5px; line-height: 1; margin-top: 0.3mm; }
-.lbl-ribbon { margin-top: 0.8mm; background: #000000 !important; color: #ffffff !important; font-size: 7.5pt; font-weight: 900; letter-spacing: 0.6px; padding: 0.5mm 3.5mm; border-radius: 2px; text-transform: uppercase; line-height: 1.1; display: inline-block; }
+.lbl-consignment,
+.lbl-storage-info {
+    border-top: 0.8px dashed #000000;
+    margin-top: 0.6mm;
+    padding-top: 0.5mm;
+    font-weight: 900;
+}
 
-.lbl-barcode-container { margin: 0 0 1mm; padding-top: 1mm; border-top: 1px dashed #000; display: flex; flex-direction: column; align-items: center; box-sizing: border-box; width: 100%; }
-.lbl-barcode-container svg { width: 100%; max-width: 52mm; height: 34px; display: block; }
-.lbl-barcode-container svg.barcode-compact { height: 22px !important; }
-.lbl-barcode-container svg.qr-mode { width: 24mm !important; height: 24mm !important; }
+/* Pricing Zone */
+.lbl-pricing-zone {
+    flex: 0 0 auto;
+    margin: 0.6mm 0 0.4mm;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
 
-.lbl-sku { font-size: 7.8pt; font-weight: 900; margin-top: 0.5mm; letter-spacing: 0.8px; color: #000; word-break: break-all; }
+.lbl-was-price {
+    font-size: clamp(7.5pt, calc(9pt * var(--lbl-text-scale)), 12pt);
+    font-weight: 800;
+    text-decoration: line-through;
+    color: #333333;
+    line-height: 1.05;
+}
 
-/* Settings Modal */
-.modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.6); display: flex; justify-content: center; align-items: center; z-index: 1000; }
-.modal-box { background: var(--bg-card); width: 90%; max-width: 520px; border-radius: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); overflow: hidden; }
-.modal-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--border-color); }
-.modal-body { padding: 20px; max-height: 70vh; overflow-y: auto; }
-.modal-footer { padding: 12px 20px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; }
+.lbl-price {
+    font-size: clamp(15pt, calc(20pt * var(--lbl-text-scale)), 26pt);
+    font-weight: 900;
+    color: #000000;
+    line-height: 1.05;
+    letter-spacing: -0.5px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
 
-/* Print Overrides */
-@media screen { #print-root { display: none !important; } }
-@media print {
-    @page { size: var(--label-canvas-width) var(--label-canvas-height); margin: 0mm !important; }
-    html, body { width: var(--label-canvas-width) !important; height: var(--label-canvas-height) !important; margin: 0 !important; padding: 0 !important; background: #fff !important; overflow: hidden !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-    .no-print { display: none !important; }
-    
-    #print-root { display: block !important; width: var(--label-canvas-width) !important; height: auto !important; margin: 0 !important; padding: 0 !important; }
-    .print-page { width: var(--label-canvas-width) !important; height: var(--label-canvas-height) !important; page-break-after: always !important; page-break-inside: avoid !important; overflow: hidden !important; display: flex !important; justify-content: center; align-items: center; position: relative; }
-    
-    .label-canvas {
-        width: var(--label-canvas-width) !important; max-width: var(--label-canvas-width) !important; min-width: var(--label-canvas-width) !important; height: var(--label-canvas-height) !important; border: none !important; box-shadow: none !important; margin: 0 auto !important; padding: 0 !important; position: relative;
-        transform: translate(var(--print-offset-x, 0mm), var(--print-offset-y, 0mm));
+.lbl-ribbon {
+    display: inline-block;
+    margin-top: 0.5mm;
+    padding: 0.35mm 2mm;
+    background: #000000 !important;
+    color: #ffffff !important;
+    font-size: clamp(5.8pt, calc(6.8pt * var(--lbl-text-scale)), 8.8pt);
+    font-weight: 900;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    border-radius: 2px;
+}
+
+/* Barcode / QR Scan Zone */
+.lbl-barcode-container {
+    flex: 0 0 auto;
+    margin: 0 0 1.2mm;
+    padding-top: 1mm;
+    border-top: 1px dashed #000000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+}
+
+#lbl-barcode,
+#render-arm-barcode svg,
+#render-tech-barcode svg,
+.lbl-barcode-svg {
+    width: 100%;
+    max-width: calc(var(--label-canvas-width) - 4mm);
+    height: 34px;
+    display: block;
+    shape-rendering: crispEdges;
+}
+
+#lbl-barcode.barcode-compact,
+.barcode-compact {
+    height: 22px !important;
+}
+
+#lbl-barcode.qr-mode,
+.qr-mode {
+    width: 24mm !important;
+    height: 24mm !important;
+}
+
+/* Pure HTML/CSS Fallback Barcode Containers (if enabled) */
+.html-barcode-1d {
+    display: flex;
+    width: 100%;
+    max-width: calc(var(--label-canvas-width) - 4mm);
+    height: 32px;
+    background: #ffffff;
+}
+
+.html-barcode-2d {
+    display: grid;
+    width: 22mm;
+    height: 22mm;
+    background: #ffffff;
+}
+
+.lbl-sku {
+    font-size: clamp(6.2pt, calc(7.4pt * var(--lbl-text-scale)), 10pt);
+    font-weight: 900;
+    margin-top: 0.5mm;
+    letter-spacing: 0.7px;
+    color: #000000;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+    max-width: 100%;
+}
+
+/* --------------------------------------------------------------------- */
+/* 5. LABEL LAYOUT THEMES (STANDARD, COMPACT, BOLD PRICE, DUAL RECEIPT)  */
+/* --------------------------------------------------------------------- */
+
+/* Compact Grid Tag (tightened for accessories, ammo & 80mm rolls) */
+.style-compact .lbl-header {
+    padding: 1.2mm 1mm;
+    font-size: clamp(6.5pt, calc(7.2pt * var(--lbl-text-scale)), 9.5pt);
+}
+
+.style-compact .lbl-product-block {
+    padding: 0.4mm 0.6mm;
+}
+
+.style-compact .lbl-model {
+    font-size: clamp(8.2pt, calc(9.6pt * var(--lbl-text-scale)), 13pt);
+    margin: 0.2mm 0;
+}
+
+.style-compact .lbl-id-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.3mm 1.5mm;
+    padding: 0.8mm 1mm;
+    font-size: clamp(5.5pt, calc(6.2pt * var(--lbl-text-scale)), 8.2pt);
+}
+
+.style-compact .lbl-consignment,
+.style-compact .lbl-storage-info {
+    grid-column: 1 / -1;
+}
+
+.style-compact .lbl-price {
+    font-size: clamp(13.5pt, calc(16.5pt * var(--lbl-text-scale)), 21pt);
+}
+
+.style-compact #lbl-barcode,
+.style-compact .lbl-barcode-svg,
+.style-compact .html-barcode-1d {
+    height: 24px;
+}
+
+/* Bold Price-First Tag (Clearance / Display Bins) */
+.style-boldprice .lbl-pricing-zone {
+    order: 2;
+    border-bottom: 1.2px solid #000000;
+    padding: 1.2mm 0 1mm;
+    margin: 0;
+}
+
+.style-boldprice .lbl-price {
+    font-size: clamp(19pt, calc(25pt * var(--lbl-text-scale)), 30pt);
+    line-height: 1;
+}
+
+.style-boldprice .lbl-top-badges { order: 1; }
+.style-boldprice .lbl-product-block { order: 3; }
+.style-boldprice .lbl-id-group { order: 4; }
+.style-boldprice .lbl-barcode-container { order: 5; }
+
+/* Dual-Column 72mm Receipt Layout */
+.style-receipt-dual .lbl-id-group,
+.roll-72-receipt .lbl-id-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5mm 2.5mm;
+}
+
+.style-receipt-dual .lbl-consignment,
+.style-receipt-dual .lbl-storage-info,
+.roll-72-receipt .lbl-consignment,
+.roll-72-receipt .lbl-storage-info {
+    grid-column: 1 / -1;
+}
+
+/* --------------------------------------------------------------------- */
+/* 6. SETTINGS MODAL, AUTH OVERLAY & TOAST NOTIFICATIONS                 */
+/* --------------------------------------------------------------------- */
+
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.58);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    z-index: 1000;
+}
+
+.modal-box {
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    box-shadow: var(--shadow-modal);
+    width: 100%;
+    max-width: 560px;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.modal-box-large {
+    max-width: 780px;
+}
+
+.modal-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.modal-header h3 {
+    margin: 0;
+    color: var(--text-main);
+    font-size: 1.05rem;
+}
+
+.modal-body {
+    padding: 18px 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.modal-footer {
+    padding: 12px 20px;
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    background: var(--bg-subtle);
+}
+
+.modal-footer .btn-primary {
+    flex: 0 0 auto;
+    padding: 10px 22px;
+}
+
+.settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px 14px;
+}
+
+.settings-section-note {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+}
+
+.toggle-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 8px 14px;
+}
+
+.range-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.range-row input[type="range"] {
+    flex: 1;
+    accent-color: var(--accent);
+}
+
+.range-val {
+    font-size: 12px;
+    font-weight: 800;
+    min-width: 44px;
+    text-align: right;
+    color: var(--text-main);
+}
+
+/* Auth Screen (kept styled if re-enabled later) */
+.auth-wrapper {
+    position: fixed;
+    inset: 0;
+    background: var(--bg-page);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 2000;
+}
+
+.auth-box {
+    width: 100%;
+    max-width: 360px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 28px 24px;
+    box-shadow: var(--shadow-card);
+    text-align: center;
+}
+
+.auth-input {
+    margin: 14px 0 10px;
+    text-align: center;
+    font-size: 1.2rem;
+    letter-spacing: 6px;
+}
+
+.auth-error {
+    color: var(--danger);
+    font-size: 12px;
+    font-weight: 700;
+    min-height: 18px;
+    margin-top: 8px;
+}
+
+.auth-footer {
+    margin-top: 16px;
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+/* Toast Notification */
+.toast-notification {
+    position: fixed;
+    bottom: 22px;
+    right: 22px;
+    background: #0f172a;
+    color: #ffffff;
+    padding: 10px 16px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 3000;
+}
+
+.toast-notification.show {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.toast-notification.toast-success { background: var(--success); }
+.toast-notification.toast-error   { background: var(--danger); }
+
+/* --------------------------------------------------------------------- */
+/* 7. RESPONSIVE (TABLETS / SMALL COUNTER SCREENS)                       */
+/* --------------------------------------------------------------------- */
+
+@media (max-width: 920px) {
+    .app-container {
+        margin: 0;
+        border-radius: 0;
+        border-left: none;
+        border-right: none;
     }
 
-    .lbl-id-group { background: transparent !important; }
+    .form-section {
+        border-right: none;
+        border-bottom: 1px solid var(--border-color);
+        padding: 18px 16px;
+    }
+
+    .preview-section {
+        padding: 18px 16px;
+    }
+
+    .form-row {
+        flex-direction: column;
+        gap: 0;
+    }
+}
+
+/* --------------------------------------------------------------------- */
+/* 8. STRICT THERMAL PRINT ENGINE (ZERO BLANK-LEAD FIX)                  */
+/* --------------------------------------------------------------------- */
+
+@media screen {
+    #print-root {
+        display: none !important;
+    }
+}
+
+@media print {
+    /*
+     * Fallback page box for Brother 62mm x 100mm.
+     * Browsers cannot read CSS vars inside @page size — update dynamically
+     * from app.js via a <style id="dynamic-page-size"> tag when changing rolls
+     * (e.g. 62mm 80mm or 72mm 80mm).
+     */
+    @page {
+        size: 62mm 100mm;
+        margin: 0mm !important;
+    }
+
+    html,
+    body,
+    body.dark-theme {
+        width: var(--page-width) !important;
+        min-height: 0 !important;
+        height: auto !important;
+        max-height: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        overflow: visible !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    /* Hide EVERY top-level node except #print-root so nothing pushes labels down */
+    body > *:not(#print-root),
+    .no-print {
+        display: none !important;
+    }
+
+    #print-root {
+        display: block !important;
+        position: absolute !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: var(--page-width) !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        transform: none !important;
+    }
+
+    .print-page {
+        width: var(--page-width) !important;
+        height: var(--page-height) !important;
+        margin: 0 !important;
+        padding: var(--print-offset-y) 0 0 var(--print-offset-x) !important;
+        display: flex !important;
+        justify-content: center !important;
+        align-items: flex-start !important;
+        overflow: hidden !important;
+        box-sizing: border-box !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+        page-break-after: always !important;
+        break-after: page !important;
+        transform: none !important;
+    }
+
+    /* Stop an extra blank strip from feeding after the last copy */
+    .print-page:last-child {
+        page-break-after: auto !important;
+        break-after: auto !important;
+    }
+
+    #print-root #label-preview,
+    #print-root #preview-armoury,
+    #print-root #preview-tech,
+    #print-root .label-canvas {
+        display: flex !important;
+        width: var(--label-canvas-width) !important;
+        max-width: var(--label-canvas-width) !important;
+        min-width: var(--label-canvas-width) !important;
+        height: calc(var(--label-canvas-height) - var(--print-offset-y)) !important;
+        max-height: calc(var(--label-canvas-height) - var(--print-offset-y)) !important;
+        min-height: 0 !important;
+        margin: 0 auto !important;
+        padding: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        transform: none !important;
+        overflow: hidden !important;
+    }
+
+    /* Keep ID box unfilled to save thermal head wear */
+    .lbl-id-group {
+        background: transparent !important;
+    }
+
+    /* Preserve sharp edges on inverted header/badges and barcodes */
+    .lbl-header,
+    .lbl-badge-cond,
+    .lbl-badge-ribbon,
+    .lbl-ribbon,
+    .lbl-badge-storage {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    svg,
+    #lbl-barcode,
+    .lbl-barcode-svg {
+        shape-rendering: crispEdges !important;
+    }
 }
