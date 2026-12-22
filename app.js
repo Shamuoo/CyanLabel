@@ -1,21 +1,29 @@
 'use strict';
 
 /**
- * CyanLabel v6.8 — Armoury & Tech Sales Thermal Label Suite
+ * CyanLabel: Armoury v6.9 — Thermal Stock & Registry Label Suite
  * Pure Vanilla JS • 100% Offline • Scannable SVG Code 128B & ISO QR Engine
  */
 
 const CyanLabel = (() => {
     const STORAGE_KEYS = {
+        settings: 'cyanlabel_v69_settings',
+        draft: 'cyanlabel_v69_draft',
+        history: 'cyanlabel_v69_history',
+        batch: 'cyanlabel_v69_batch',
+        presets: 'cyanlabel_v69_presets',
+        last: 'cyanlabel_v69_last',
+        skuSeq: 'cyanlabel_v69_sku_seq'
+    };
+
+    // One-time migration fallback from v6.8 (Armoury data only)
+    const LEGACY_V68_KEYS = {
         settings: 'cyanlabel_v68_settings',
-        activeModule: 'cyanlabel_v68_module',
-        armDraft: 'cyanlabel_v68_draft_armoury',
-        techDraft: 'cyanlabel_v68_draft_tech',
+        draft: 'cyanlabel_v68_draft_armoury',
         history: 'cyanlabel_v68_history',
         batch: 'cyanlabel_v68_batch',
         presets: 'cyanlabel_v68_presets',
-        lastArm: 'cyanlabel_v68_last_arm',
-        lastTech: 'cyanlabel_v68_last_tech',
+        last: 'cyanlabel_v68_last_arm',
         skuSeq: 'cyanlabel_v68_sku_seq'
     };
 
@@ -29,7 +37,6 @@ const CyanLabel = (() => {
     const DEFAULT_SETTINGS = {
         sys_theme: 'light',
         sys_store_header: 'TENTERFIELD FIREARMS',
-        sys_tech_header: 'CYAN TECH',
         sys_staff_footer: '',
         sys_tax_mode: 'inc',
         sys_roll_profile: '62x100',
@@ -44,7 +51,6 @@ const CyanLabel = (() => {
         sys_discount_steps: '-10%, -15%, -20%, -$50, -$100',
         sys_barcode_payload: 'serial',
         sys_arm_barcode_type: 'code128',
-        sys_tech_barcode_type: 'code128',
         sys_barcode_height: 'standard',
         toggle_show_category: true,
         toggle_show_condition: true,
@@ -61,8 +67,7 @@ const CyanLabel = (() => {
         toggle_cost_tracking: false,
         toggle_bundle_mode: false,
         toggle_dup_warn: true,
-        toggle_unsaved_guard: true,
-        toggle_pc_specs: true
+        toggle_unsaved_guard: true
     };
 
     const ARM_FIELDS = [
@@ -79,19 +84,7 @@ const CyanLabel = (() => {
         'arm_consignor_name', 'arm_consignor_phone'
     ];
 
-    const TECH_FIELDS = [
-        'tech_device_type', 'tech_manufacturer', 'tech_model',
-        'tech_storage', 'tech_ram', 'tech_network', 'tech_battery',
-        'tech_cpu', 'tech_gpu',
-        'tech_notes', 'tech_internal_notes',
-        'tech_imei', 'tech_sku', 'tech_bundle_suffix',
-        'tech_cost_price', 'tech_supplier',
-        'tech_price', 'tech_chk_on_sale', 'tech_was_price',
-        'tech_ribbon', 'tech_condition', 'tech_condition_custom', 'tech_copies'
-    ];
-
-    let state = {
-        activeModule: 'armoury',
+    const state = {
         settings: { ...DEFAULT_SETTINGS },
         history: [],
         batch: [],
@@ -103,7 +96,7 @@ const CyanLabel = (() => {
     let scannerLastTime = 0;
 
     // -----------------------------------------------------------------
-    // SAFE STORAGE & STRING HELPERS
+    // STORAGE & HELPERS
     // -----------------------------------------------------------------
     function readJSON(key, fallback) {
         try {
@@ -112,6 +105,16 @@ const CyanLabel = (() => {
         } catch {
             return fallback;
         }
+    }
+
+    function readWithMigration(newKey, legacyKey, fallback, filterFn = null) {
+        const existing = readJSON(newKey, null);
+        if (existing !== null) return existing;
+        const legacy = readJSON(legacyKey, null);
+        if (legacy === null) return fallback;
+        const migrated = filterFn && Array.isArray(legacy) ? legacy.filter(filterFn) : legacy;
+        writeJSON(newKey, migrated);
+        return migrated;
     }
 
     function writeJSON(key, value) {
@@ -159,7 +162,7 @@ const CyanLabel = (() => {
     function formatDisplayPrice(raw) {
         const text = String(raw || '').trim();
         if (!text) return '';
-        // Preserve non-standard strings such as "$15/wk" or "POA"
+        // Preserve non-standard formats such as "$15/wk" or "POA"
         if (/[a-zA-Z/]/.test(text)) return text.toUpperCase();
         const num = parseMoney(text);
         if (!Number.isFinite(num)) return text;
@@ -182,11 +185,8 @@ const CyanLabel = (() => {
     }
 
     function toTitleCase(str) {
-        return String(str || '').replace(/\b([a-z])/gi, (m, c, offset, full) => {
-            if (offset > 0 && /[A-Z0-9-]/.test(full[offset - 1])) return m;
-            return c.toUpperCase();
-        }).replace(/\b([A-Za-z])([A-Za-z]*)\b/g, (m, first, rest) => {
-            // Preserve short uppercase acronyms (e.g. SCSA, HP, MSI, CZ, RTX)
+        return String(str || '').replace(/\b([A-Za-z])([A-Za-z]*)\b/g, (m, first, rest) => {
+            // Preserve short uppercase acronyms (e.g. SCSA, CZ, ADI, NSI, RWS)
             if (m.length <= 4 && m === m.toUpperCase()) return m;
             return first.toUpperCase() + rest.toLowerCase();
         });
@@ -204,8 +204,8 @@ const CyanLabel = (() => {
     }
 
     function nextSkuCode(prefix) {
-        const current = parseInt(localStorage.getItem(STORAGE_KEYS.skuSeq) || '100', 10) || 100;
-        const next = current + 1;
+        const stored = localStorage.getItem(STORAGE_KEYS.skuSeq) || localStorage.getItem(LEGACY_V68_KEYS.skuSeq) || '100';
+        const next = (parseInt(stored, 10) || 100) + 1;
         localStorage.setItem(STORAGE_KEYS.skuSeq, String(next));
         const rand = Math.floor(10 + Math.random() * 90);
         return `${prefix}-${String(next).slice(-4)}${rand}`;
@@ -232,7 +232,7 @@ const CyanLabel = (() => {
     }
 
     // -----------------------------------------------------------------
-    // REAL OFFLINE BARCODE ENGINE: CODE 128B & ISO/IEC 18004 QR (SVG)
+    // OFFLINE BARCODE ENGINE: CODE 128B & ISO/IEC 18004 QR (SVG)
     // -----------------------------------------------------------------
     const Barcode = {
         CODE128_PATTERNS: [
@@ -249,7 +249,6 @@ const CyanLabel = (() => {
             "114131","311141","411131","211412","211214","211232","2331112"
         ],
 
-        // GF(256) helpers for real QR Reed-Solomon ECC
         _gfReady: false,
         _gfExp: new Uint8Array(512),
         _gfLog: new Uint8Array(256),
@@ -296,7 +295,6 @@ const CyanLabel = (() => {
         },
 
         encodeQRMatrix(rawText) {
-            // Byte-mode QR Versions 1..4, ECC Level M (real scannable output)
             const specs = [
                 null,
                 { size: 21, dataCw: 16, ecCw: 10, blocks: 1, align: [] },
@@ -313,7 +311,6 @@ const CyanLabel = (() => {
             if (ver > 4) ver = 4;
             const spec = specs[ver];
 
-            // Build bit stream: Byte mode (0100), len (8 bits), data, terminator, padding
             const bits = [];
             const pushBits = (num, count) => {
                 for (let i = count - 1; i >= 0; i--) bits.push((num >> i) & 1);
@@ -322,8 +319,7 @@ const CyanLabel = (() => {
             pushBits(bytes.length, 8);
             for (const b of bytes) pushBits(b, 8);
             const maxBits = spec.dataCw * 8;
-            const term = Math.min(4, maxBits - bits.length);
-            pushBits(0, term);
+            pushBits(0, Math.min(4, maxBits - bits.length));
             while (bits.length % 8 !== 0) bits.push(0);
 
             const dataBytes = [];
@@ -339,7 +335,6 @@ const CyanLabel = (() => {
                 pIdx++;
             }
 
-            // Split into blocks, compute RS EC, interleave
             const blkSize = spec.dataCw / spec.blocks;
             const dataBlocks = [];
             const ecBlocks = [];
@@ -361,14 +356,13 @@ const CyanLabel = (() => {
                 for (let i = 7; i >= 0; i--) stream.push((cw >> i) & 1);
             }
 
-            // Build base matrix + reserved map
             const size = spec.size;
             const base = Array.from({ length: size }, () => new Uint8Array(size));
             const reserved = Array.from({ length: size }, () => new Uint8Array(size));
 
-            const setMod = (r, c, val) => {
+            const setMod = (r, c, v) => {
                 if (r >= 0 && r < size && c >= 0 && c < size) {
-                    base[r][c] = val ? 1 : 0;
+                    base[r][c] = v ? 1 : 0;
                     reserved[r][c] = 1;
                 }
             };
@@ -388,26 +382,22 @@ const CyanLabel = (() => {
             drawFinder(0, size - 7);
             drawFinder(size - 7, 0);
 
-            // Alignment patterns
             for (const rC of spec.align) {
                 for (const cC of spec.align) {
                     if (reserved[rC][cC]) continue;
                     for (let dr = -2; dr <= 2; dr++) {
                         for (let dc = -2; dc <= 2; dc++) {
-                            const dark = Math.max(Math.abs(dr), Math.abs(dc)) !== 1;
-                            setMod(rC + dr, cC + dc, dark ? 1 : 0);
+                            setMod(rC + dr, cC + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1 ? 1 : 0);
                         }
                     }
                 }
             }
 
-            // Timing patterns
             for (let i = 8; i < size - 8; i++) {
                 setMod(6, i, i % 2 === 0 ? 1 : 0);
                 setMod(i, 6, i % 2 === 0 ? 1 : 0);
             }
 
-            // Reserve format info modules + dark module
             for (let i = 0; i <= 8; i++) {
                 if (!reserved[8][i]) setMod(8, i, 0);
                 if (!reserved[i][8]) setMod(i, 8, 0);
@@ -418,7 +408,6 @@ const CyanLabel = (() => {
             }
             setMod(size - 8, 8, 1);
 
-            // Place data zigzag
             let sIdx = 0;
             let upward = true;
             for (let c = size - 1; c > 0; c -= 2) {
@@ -435,7 +424,6 @@ const CyanLabel = (() => {
                 upward = !upward;
             }
 
-            // Evaluate all 8 masks and apply best format info (ECC M = 00)
             const maskFn = [
                 (r, c) => (r + c) % 2 === 0,
                 (r) => r % 2 === 0,
@@ -448,7 +436,6 @@ const CyanLabel = (() => {
             ];
 
             const calcFormat = (mask) => {
-                // ECC M = 0b00
                 const data = mask & 0x07;
                 let b = data << 10;
                 for (let i = 14; i >= 10; i--) {
@@ -461,13 +448,11 @@ const CyanLabel = (() => {
                 const fmt = calcFormat(mask);
                 for (let i = 14; i >= 0; i--) {
                     const bit = (fmt >> i) & 1;
-                    // Copy 1 (top-left)
                     if (i >= 9) mat[8][14 - i] = bit;
                     else if (i === 8) mat[8][7] = bit;
                     else if (i === 7) mat[8][8] = bit;
                     else if (i === 6) mat[7][8] = bit;
                     else mat[i][8] = bit;
-                    // Copy 2 (bottom-left & top-right)
                     if (i >= 8) mat[size - 1 - (14 - i)][8] = bit;
                     else mat[8][size - 8 + (7 - i)] = bit;
                 }
@@ -477,7 +462,8 @@ const CyanLabel = (() => {
                 let score = 0;
                 let dark = 0;
                 for (let r = 0; r < size; r++) {
-                    let runR = 1, runC = 1;
+                    let runR = 1;
+                    let runC = 1;
                     for (let c = 0; c < size; c++) {
                         dark += mat[r][c];
                         if (c > 0) {
@@ -490,8 +476,7 @@ const CyanLabel = (() => {
                     if (runR >= 5) score += runR - 2;
                     if (runC >= 5) score += runC - 2;
                 }
-                const pct = Math.abs((dark * 100) / (size * size) - 50);
-                score += Math.floor(pct / 5) * 10;
+                score += Math.floor(Math.abs((dark * 100) / (size * size) - 50) / 5) * 10;
                 return score;
             };
 
@@ -539,7 +524,6 @@ const CyanLabel = (() => {
                 return;
             }
 
-            // Code 128B with 10-module quiet zones
             let checksum = 104;
             let pattern = this.CODE128_PATTERNS[104];
             for (let i = 0; i < safeText.length; i++) {
@@ -597,35 +581,22 @@ const CyanLabel = (() => {
         const sizeCls = getSizeClass(s.sys_text_size);
         const dualReceiptCls = (s.sys_roll_profile.startsWith('72') && s.toggle_receipt_dual) ? ' style-receipt-dual' : '';
 
-        [$('arm-preview-wrapper'), $('tech-preview-wrapper')].forEach(w => {
-            if (w) w.className = `preview-wrapper ${roll.cls}`;
-        });
-        if ($('preview-armoury')) {
-            $('preview-armoury').className = `label-canvas ${s.sys_label_style} ${s.sys_font_family} ${sizeCls}${dualReceiptCls}`;
-        }
-        if ($('preview-tech')) {
-            $('preview-tech').className = `label-canvas tech-theme ${s.sys_label_style} ${s.sys_font_family} ${sizeCls}${dualReceiptCls}`;
-        }
+        if ($('arm-preview-wrapper')) $('arm-preview-wrapper').className = `preview-wrapper ${roll.cls}`;
+        if ($('preview-armoury')) $('preview-armoury').className = `label-canvas ${s.sys_label_style} ${s.sys_font_family} ${sizeCls}${dualReceiptCls}`;
         if ($('arm-preview-hint')) $('arm-preview-hint').textContent = roll.hint;
-        if ($('tech-preview-hint')) $('tech-preview-hint').textContent = roll.hint;
 
-        // Toggle optional form groups controlled by Settings
         $('arm_cost_row')?.classList.toggle('hidden', !s.toggle_cost_tracking);
-        $('tech_cost_row')?.classList.toggle('hidden', !s.toggle_cost_tracking);
         $('arm_bundle_row')?.classList.toggle('hidden', !s.toggle_bundle_mode);
-        $('tech_bundle_row')?.classList.toggle('hidden', !s.toggle_bundle_mode);
-        $('tech_pc_specs')?.classList.toggle('hidden', !s.toggle_pc_specs);
 
-        renderDiscountButtons('arm');
-        renderDiscountButtons('tech');
+        renderDiscountButtons();
     }
 
     // -----------------------------------------------------------------
     // QUICK DISCOUNTS & MARGIN CALCULATOR
     // -----------------------------------------------------------------
-    function renderDiscountButtons(mod) {
-        const container = $(mod === 'arm' ? 'arm_discount_presets' : 'tech_discount_presets');
-        const onSale = Boolean(val(mod === 'arm' ? 'arm_chk_on_sale' : 'tech_chk_on_sale'));
+    function renderDiscountButtons() {
+        const container = $('arm_discount_presets');
+        const onSale = Boolean(val('arm_chk_on_sale'));
         if (!container) return;
 
         container.classList.toggle('hidden', !onSale);
@@ -635,37 +606,34 @@ const CyanLabel = (() => {
             .filter(Boolean);
 
         container.innerHTML = rawSteps.map(step =>
-            `<button type="button" class="btn-discount" data-mod="${mod}" data-step="${escapeHtml(step)}">${escapeHtml(step)}</button>`
-        ).join('') + `<button type="button" class="btn-discount" data-mod="${mod}" data-step="reset">Reset Price</button>`;
+            `<button type="button" class="btn-discount" data-step="${escapeHtml(step)}">${escapeHtml(step)}</button>`
+        ).join('') + `<button type="button" class="btn-discount" data-step="reset">Reset Price</button>`;
 
         container.querySelectorAll('.btn-discount').forEach(btn => {
-            btn.addEventListener('click', () => applyDiscount(mod, btn.dataset.step));
+            btn.addEventListener('click', () => applyDiscount(btn.dataset.step));
         });
     }
 
-    function applyDiscount(mod, step) {
-        const priceId = mod === 'arm' ? 'arm_price' : 'tech_price';
-        const wasId = mod === 'arm' ? 'arm_was_price' : 'tech_was_price';
-        const curNum = parseMoney(val(priceId));
-        const wasNum = parseMoney(val(wasId));
+    function applyDiscount(step) {
+        const curNum = parseMoney(val('arm_price'));
+        const wasNum = parseMoney(val('arm_was_price'));
 
         if (step === 'reset') {
             if (Number.isFinite(wasNum)) {
-                setVal(priceId, formatDisplayPrice(wasNum));
-                setVal(wasId, '');
-                updatePreview(mod);
-                saveDraft(mod);
+                setVal('arm_price', formatDisplayPrice(wasNum));
+                setVal('arm_was_price', '');
+                updatePreview();
+                saveDraft();
             }
             return;
         }
 
-        // Always calculate from original Was Price when present so clicks don't compound unexpectedly
         const base = Number.isFinite(wasNum) ? wasNum : curNum;
         if (!Number.isFinite(base) || base <= 0) {
             showToast('Enter a numeric price first', 'error');
             return;
         }
-        if (!Number.isFinite(wasNum)) setVal(wasId, formatDisplayPrice(base));
+        if (!Number.isFinite(wasNum)) setVal('arm_was_price', formatDisplayPrice(base));
 
         let next = base;
         if (step.includes('%')) {
@@ -675,19 +643,17 @@ const CyanLabel = (() => {
             const amt = Math.abs(parseFloat(step.replace(/[^0-9.]/g, ''))) || 0;
             next = Math.max(0, base - amt);
         }
-        setVal(priceId, '$' + Math.round(next).toLocaleString('en-AU'));
-        updatePreview(mod);
-        saveDraft(mod);
+        setVal('arm_price', '$' + Math.round(next).toLocaleString('en-AU'));
+        updatePreview();
+        saveDraft();
     }
 
-    function updateMargin(mod) {
-        const costEl = mod === 'arm' ? 'arm_cost_price' : 'tech_cost_price';
-        const priceEl = mod === 'arm' ? 'arm_price' : 'tech_price';
-        const outEl = $(mod === 'arm' ? 'arm_margin_value' : 'tech_margin_value');
+    function updateMargin() {
+        const outEl = $('arm_margin_value');
         if (!outEl) return;
 
-        const cost = parseMoney(val(costEl));
-        const retail = parseMoney(val(priceEl));
+        const cost = parseMoney(val('arm_cost_price'));
+        const retail = parseMoney(val('arm_price'));
         if (!Number.isFinite(cost) || !Number.isFinite(retail) || retail <= 0) {
             outEl.textContent = '—';
             outEl.className = '';
@@ -700,29 +666,9 @@ const CyanLabel = (() => {
     }
 
     // -----------------------------------------------------------------
-    // MODULE SWITCHER (STICKY MEMORY)
+    // DYNAMIC DEPARTMENT & CONDITION SECTIONS
     // -----------------------------------------------------------------
-    function switchModule(mod, save = true) {
-        state.activeModule = mod === 'tech' ? 'tech' : 'armoury';
-        setVal('module-selector', state.activeModule);
-
-        $('form-wrap-armoury')?.classList.toggle('active', state.activeModule === 'armoury');
-        $('preview-wrap-armoury')?.classList.toggle('active', state.activeModule === 'armoury');
-        $('form-wrap-tech')?.classList.toggle('active', state.activeModule === 'tech');
-        $('preview-wrap-tech')?.classList.toggle('active', state.activeModule === 'tech');
-
-        if (save) localStorage.setItem(STORAGE_KEYS.activeModule, state.activeModule);
-        adaptArmourySections();
-        adaptTechSections();
-        updatePreview('arm');
-        updatePreview('tech');
-        refreshPresetDropdown();
-    }
-
-    // -----------------------------------------------------------------
-    // DYNAMIC SECTION ADAPTING
-    // -----------------------------------------------------------------
-    function adaptArmourySections(conditionChanged = false) {
+    function adaptSections(conditionChanged = false) {
         const type = val('arm_item_type');
         const isFirearm = type === 'Firearm';
         const isThermal = type === 'Thermal / Night Vision';
@@ -748,21 +694,15 @@ const CyanLabel = (() => {
         if ($('arm_owner_phone_lbl')) $('arm_owner_phone_lbl').textContent = isStorage ? 'Owner Phone' : 'Consignor Phone';
 
         if (conditionChanged) {
-            if (isStorage && !val('arm_ribbon')) setVal('arm_ribbon', 'GUN STORAGE');
-            else if (isCsg && !val('arm_ribbon')) setVal('arm_ribbon', 'CONSIGNMENT');
+            const curRibbon = val('arm_ribbon');
+            if (isStorage && (!curRibbon || curRibbon === 'CONSIGNMENT')) setVal('arm_ribbon', 'GUN STORAGE');
+            else if (isCsg && (!curRibbon || curRibbon === 'GUN STORAGE')) setVal('arm_ribbon', 'CONSIGNMENT');
+            else if (!isStorage && !isCsg && (curRibbon === 'GUN STORAGE' || curRibbon === 'CONSIGNMENT')) setVal('arm_ribbon', '');
         }
 
         const onSale = Boolean(val('arm_chk_on_sale'));
         if ($('arm_was_row')) $('arm_was_row').style.display = onSale ? 'block' : 'none';
         $('arm_discount_presets')?.classList.toggle('hidden', !onSale);
-    }
-
-    function adaptTechSections() {
-        const isCustom = val('tech_condition').toLowerCase() === 'custom';
-        $('tech_custom_cond_row')?.classList.toggle('hidden', !isCustom);
-        const onSale = Boolean(val('tech_chk_on_sale'));
-        if ($('tech_was_row')) $('tech_was_row').style.display = onSale ? 'block' : 'none';
-        $('tech_discount_presets')?.classList.toggle('hidden', !onSale);
     }
 
     // -----------------------------------------------------------------
@@ -781,182 +721,95 @@ const CyanLabel = (() => {
     }
 
     // -----------------------------------------------------------------
-    // LIVE PREVIEW RENDERERS
+    // LIVE PREVIEW RENDERER
     // -----------------------------------------------------------------
-    function updatePreview(mod) {
+    function updatePreview() {
         const s = state.settings;
         const compactBC = s.sys_barcode_height === 'compact';
 
-        if (mod === 'arm' || mod === 'armoury') {
-            $('lbl-arm-header').textContent = (s.sys_store_header || 'TENTERFIELD FIREARMS').toUpperCase();
+        $('lbl-arm-header').textContent = (s.sys_store_header || 'TENTERFIELD FIREARMS').toUpperCase();
 
-            const itemType = val('arm_item_type');
-            const catVal = itemType === 'Firearm' ? val('arm_category').trim() : '';
-            const rawCond = val('arm_condition');
-            const condVal = rawCond === 'Custom' ? val('arm_condition_custom').trim() : rawCond.trim();
+        const itemType = val('arm_item_type');
+        const catVal = itemType === 'Firearm' ? val('arm_category').trim() : '';
+        const rawCond = val('arm_condition');
+        const condVal = rawCond === 'Custom' ? val('arm_condition_custom').trim() : rawCond.trim();
 
-            const catEl = $('lbl-arm-category');
-            const condEl = $('lbl-arm-condition');
-            catEl.style.display = (s.toggle_show_category && catVal) ? 'inline-block' : 'none';
-            catEl.textContent = catVal;
-            condEl.style.display = (s.toggle_show_condition && condVal) ? 'inline-block' : 'none';
-            condEl.textContent = condVal;
-            condEl.className = 'lbl-badge-cond' + (condVal ? ` ${getConditionClass(condVal)}` : '');
-            $('lbl-arm-top-badges').style.display =
-                (catEl.style.display === 'none' && condEl.style.display === 'none') ? 'none' : 'flex';
-
-            $('lbl-arm-manufacturer').textContent = val('arm_manufacturer').trim().toUpperCase();
-            $('lbl-arm-model').textContent = val('arm_model').trim().toUpperCase();
-
-            const specs = [];
-            if (itemType === 'Firearm') {
-                if (val('arm_calibre').trim()) specs.push(val('arm_calibre').trim());
-                if (val('arm_action').trim()) specs.push(val('arm_action').trim());
-                if (val('arm_barrel').trim()) specs.push(val('arm_barrel').trim());
-                if (val('arm_shot_capacity').trim()) specs.push(val('arm_shot_capacity').trim());
-            } else if (itemType === 'Thermal / Night Vision') {
-                if (val('arm_thermal_sensor').trim()) specs.push(val('arm_thermal_sensor').trim());
-                if (val('arm_thermal_mag').trim()) specs.push(val('arm_thermal_mag').trim());
-                if (val('arm_thermal_lens').trim()) specs.push(val('arm_thermal_lens').trim());
-            } else if (itemType === 'Optics / Scope') {
-                if (val('arm_optic_mag').trim()) specs.push(val('arm_optic_mag').trim());
-                if (val('arm_optic_tube').trim()) specs.push(val('arm_optic_tube').trim());
-                if (val('arm_optic_reticle').trim()) specs.push(val('arm_optic_reticle').trim());
-            } else if (itemType === 'Ammunition') {
-                if (val('arm_ammo_calibre').trim()) specs.push(val('arm_ammo_calibre').trim());
-                if (val('arm_ammo_qty').trim()) specs.push(val('arm_ammo_qty').trim());
-            }
-            const specsEl = $('lbl-arm-specs');
-            specsEl.textContent = specs.join(' • ');
-            specsEl.style.display = specs.length ? 'block' : 'none';
-
-            const notesText = val('arm_notes').trim();
-            const notesEl = $('lbl-arm-notes');
-            notesEl.textContent = notesText;
-            notesEl.style.display = (s.toggle_show_notes && notesText) ? 'block' : 'none';
-
-            const serialVal = val('arm_serial').trim().toUpperCase();
-            const regoVal = itemType === 'Firearm' ? val('arm_rego').trim().toUpperCase() : '';
-            const bookVal = val('arm_book').trim().toUpperCase();
-            const bundleVal = s.toggle_bundle_mode ? val('arm_bundle_suffix').trim().toUpperCase() : '';
-            const rawSku = val('arm_sku').trim().toUpperCase();
-            const finalSku = rawSku + bundleVal;
-
-            const isCsg = rawCond.toLowerCase() === 'consignment';
-            const isStorage = rawCond.toLowerCase() === 'gun storage';
-            const ownerName = val('arm_consignor_name').trim();
-            const ownerPhone = val('arm_consignor_phone').trim();
-            const showOwner = (isCsg || isStorage) && (ownerName || ownerPhone);
-
-            $('row-arm-serial').style.display = serialVal ? 'block' : 'none';
-            $('lbl-arm-serial').textContent = serialVal;
-            $('row-arm-rego').style.display = (s.toggle_show_rego && regoVal) ? 'block' : 'none';
-            $('lbl-arm-rego').textContent = regoVal;
-            $('row-arm-book').style.display = (s.toggle_show_book && bookVal) ? 'block' : 'none';
-            $('lbl-arm-book').textContent = bookVal;
-            $('row-arm-bundle').style.display = bundleVal ? 'block' : 'none';
-            $('lbl-arm-bundle').textContent = bundleVal;
-            $('row-arm-owner').style.display = showOwner ? 'block' : 'none';
-            $('lbl-arm-owner-prefix').textContent = isStorage ? 'STORAGE:' : 'CSG:';
-            $('lbl-arm-owner').textContent = [ownerName, ownerPhone].filter(Boolean).join(' • ');
-
-            const hasIdRows = serialVal || (s.toggle_show_rego && regoVal) || (s.toggle_show_book && bookVal) || bundleVal || showOwner;
-            $('lbl-arm-id-group').style.display = hasIdRows ? 'block' : 'none';
-
-            const onSale = Boolean(val('arm_chk_on_sale'));
-            const wasText = formatDisplayPrice(val('arm_was_price'));
-            const priceText = formatDisplayPrice(val('arm_price'));
-            $('lbl-arm-was-price').style.display = (onSale && wasText) ? 'block' : 'none';
-            $('lbl-arm-was-price').textContent = wasText ? `WAS ${wasText}` : '';
-            $('lbl-arm-price').textContent = priceText;
-
-            const taxEl = $('lbl-arm-tax');
-            if (priceText && s.sys_tax_mode !== 'none') {
-                taxEl.style.display = 'block';
-                taxEl.textContent = s.sys_tax_mode === 'ex' ? 'EX. GST' : 'INC. GST';
-            } else {
-                taxEl.style.display = 'none';
-            }
-
-            const ribbonVal = val('arm_ribbon').trim();
-            const ribbonEl = $('lbl-arm-ribbon');
-            ribbonEl.style.display = (s.toggle_show_ribbon && ribbonVal) ? 'inline-block' : 'none';
-            ribbonEl.textContent = ribbonVal;
-
-            const payload = buildBarcodePayload(serialVal, finalSku, priceText, 'TF-PENDING');
-            const bcWrap = $('container-arm-barcode');
-            bcWrap.style.display = s.toggle_show_barcode ? 'flex' : 'none';
-            if (s.toggle_show_barcode) {
-                Barcode.render('render-arm-barcode', payload, s.sys_arm_barcode_type, compactBC);
-                $('lbl-arm-sku').textContent = (s.sys_barcode_payload === 'serial' ? (serialVal || finalSku) : (finalSku || serialVal)) || 'TF-PENDING';
-            }
-
-            const footerEl = $('lbl-arm-footer-note');
-            const footerTxt = String(s.sys_staff_footer || '').trim();
-            footerEl.textContent = footerTxt;
-            footerEl.style.display = footerTxt ? 'block' : 'none';
-
-            updateMargin('arm');
-            return;
-        }
-
-        // Tech Sales preview
-        $('lbl-tech-header').textContent = (s.sys_tech_header || 'CYAN TECH').toUpperCase();
-
-        const devType = val('tech_device_type').trim();
-        const rawCond = val('tech_condition');
-        const condVal = rawCond === 'Custom' ? val('tech_condition_custom').trim() : rawCond.trim();
-
-        const typeEl = $('lbl-tech-type');
-        const condEl = $('lbl-tech-condition');
-        typeEl.style.display = (s.toggle_show_category && devType) ? 'inline-block' : 'none';
-        typeEl.textContent = devType;
+        const catEl = $('lbl-arm-category');
+        const condEl = $('lbl-arm-condition');
+        catEl.style.display = (s.toggle_show_category && catVal) ? 'inline-block' : 'none';
+        catEl.textContent = catVal;
         condEl.style.display = (s.toggle_show_condition && condVal) ? 'inline-block' : 'none';
         condEl.textContent = condVal;
         condEl.className = 'lbl-badge-cond' + (condVal ? ` ${getConditionClass(condVal)}` : '');
-        $('lbl-tech-top-badges').style.display =
-            (typeEl.style.display === 'none' && condEl.style.display === 'none') ? 'none' : 'flex';
+        $('lbl-arm-top-badges').style.display =
+            (catEl.style.display === 'none' && condEl.style.display === 'none') ? 'none' : 'flex';
 
-        $('lbl-tech-manufacturer').textContent = val('tech_manufacturer').trim().toUpperCase();
-        $('lbl-tech-model').textContent = val('tech_model').trim().toUpperCase();
+        $('lbl-arm-manufacturer').textContent = val('arm_manufacturer').trim().toUpperCase();
+        $('lbl-arm-model').textContent = val('arm_model').trim().toUpperCase();
 
-        const tSpecs = [];
-        if (s.toggle_pc_specs && val('tech_cpu').trim()) tSpecs.push(val('tech_cpu').trim());
-        if (s.toggle_pc_specs && val('tech_gpu').trim()) tSpecs.push(val('tech_gpu').trim());
-        if (val('tech_storage').trim()) tSpecs.push(val('tech_storage').trim());
-        if (val('tech_ram').trim()) tSpecs.push(val('tech_ram').trim());
-        if (val('tech_network').trim()) tSpecs.push(val('tech_network').trim());
-        if (val('tech_battery').trim()) tSpecs.push(val('tech_battery').trim());
-        const tSpecsEl = $('lbl-tech-specs');
-        tSpecsEl.textContent = tSpecs.join(' • ');
-        tSpecsEl.style.display = tSpecs.length ? 'block' : 'none';
+        const specs = [];
+        if (itemType === 'Firearm') {
+            if (val('arm_calibre').trim()) specs.push(val('arm_calibre').trim());
+            if (val('arm_action').trim()) specs.push(val('arm_action').trim());
+            if (val('arm_barrel').trim()) specs.push(val('arm_barrel').trim());
+            if (val('arm_shot_capacity').trim()) specs.push(val('arm_shot_capacity').trim());
+        } else if (itemType === 'Thermal / Night Vision') {
+            if (val('arm_thermal_sensor').trim()) specs.push(val('arm_thermal_sensor').trim());
+            if (val('arm_thermal_mag').trim()) specs.push(val('arm_thermal_mag').trim());
+            if (val('arm_thermal_lens').trim()) specs.push(val('arm_thermal_lens').trim());
+        } else if (itemType === 'Optics / Scope') {
+            if (val('arm_optic_mag').trim()) specs.push(val('arm_optic_mag').trim());
+            if (val('arm_optic_tube').trim()) specs.push(val('arm_optic_tube').trim());
+            if (val('arm_optic_reticle').trim()) specs.push(val('arm_optic_reticle').trim());
+        } else if (itemType === 'Ammunition') {
+            if (val('arm_ammo_calibre').trim()) specs.push(val('arm_ammo_calibre').trim());
+            if (val('arm_ammo_qty').trim()) specs.push(val('arm_ammo_qty').trim());
+        }
+        const specsEl = $('lbl-arm-specs');
+        specsEl.textContent = specs.join(' • ');
+        specsEl.style.display = specs.length ? 'block' : 'none';
 
-        const tNotes = val('tech_notes').trim();
-        const tNotesEl = $('lbl-tech-notes');
-        tNotesEl.textContent = tNotes;
-        tNotesEl.style.display = (s.toggle_show_notes && tNotes) ? 'block' : 'none';
+        const notesText = val('arm_notes').trim();
+        const notesEl = $('lbl-arm-notes');
+        notesEl.textContent = notesText;
+        notesEl.style.display = (s.toggle_show_notes && notesText) ? 'block' : 'none';
 
-        const imeiVal = val('tech_imei').trim().toUpperCase();
-        const bundleVal = s.toggle_bundle_mode ? val('tech_bundle_suffix').trim().toUpperCase() : '';
-        const rawSku = val('tech_sku').trim().toUpperCase();
+        const serialVal = val('arm_serial').trim().toUpperCase();
+        const regoVal = itemType === 'Firearm' ? val('arm_rego').trim().toUpperCase() : '';
+        const bookVal = val('arm_book').trim().toUpperCase();
+        const bundleVal = s.toggle_bundle_mode ? val('arm_bundle_suffix').trim().toUpperCase() : '';
+        const rawSku = val('arm_sku').trim().toUpperCase();
         const finalSku = rawSku + bundleVal;
 
-        $('row-tech-imei').style.display = imeiVal ? 'block' : 'none';
-        $('lbl-tech-imei').textContent = imeiVal;
-        $('row-tech-sku-id').style.display = finalSku ? 'block' : 'none';
-        $('lbl-tech-sku-id').textContent = finalSku;
-        $('row-tech-bundle').style.display = bundleVal ? 'block' : 'none';
-        $('lbl-tech-bundle').textContent = bundleVal;
-        $('lbl-tech-id-group').style.display = (imeiVal || finalSku || bundleVal) ? 'block' : 'none';
+        const isCsg = rawCond.toLowerCase() === 'consignment';
+        const isStorage = rawCond.toLowerCase() === 'gun storage';
+        const ownerName = val('arm_consignor_name').trim();
+        const ownerPhone = val('arm_consignor_phone').trim();
+        const showOwner = (isCsg || isStorage) && (ownerName || ownerPhone);
 
-        const onSale = Boolean(val('tech_chk_on_sale'));
-        const wasText = formatDisplayPrice(val('tech_was_price'));
-        const priceText = formatDisplayPrice(val('tech_price'));
-        $('lbl-tech-was-price').style.display = (onSale && wasText) ? 'block' : 'none';
-        $('lbl-tech-was-price').textContent = wasText ? `WAS ${wasText}` : '';
-        $('lbl-tech-price').textContent = priceText;
+        $('row-arm-serial').style.display = serialVal ? 'block' : 'none';
+        $('lbl-arm-serial').textContent = serialVal;
+        $('row-arm-rego').style.display = (s.toggle_show_rego && regoVal) ? 'block' : 'none';
+        $('lbl-arm-rego').textContent = regoVal;
+        $('row-arm-book').style.display = (s.toggle_show_book && bookVal) ? 'block' : 'none';
+        $('lbl-arm-book').textContent = bookVal;
+        $('row-arm-bundle').style.display = bundleVal ? 'block' : 'none';
+        $('lbl-arm-bundle').textContent = bundleVal;
+        $('row-arm-owner').style.display = showOwner ? 'block' : 'none';
+        $('lbl-arm-owner-prefix').textContent = isStorage ? 'STORAGE:' : 'CSG:';
+        $('lbl-arm-owner').textContent = [ownerName, ownerPhone].filter(Boolean).join(' • ');
 
-        const taxEl = $('lbl-tech-tax');
+        const hasIdRows = serialVal || (s.toggle_show_rego && regoVal) || (s.toggle_show_book && bookVal) || bundleVal || showOwner;
+        $('lbl-arm-id-group').style.display = hasIdRows ? 'block' : 'none';
+
+        const onSale = Boolean(val('arm_chk_on_sale'));
+        const wasText = formatDisplayPrice(val('arm_was_price'));
+        const priceText = formatDisplayPrice(val('arm_price'));
+        $('lbl-arm-was-price').style.display = (onSale && wasText) ? 'block' : 'none';
+        $('lbl-arm-was-price').textContent = wasText ? `WAS ${wasText}` : '';
+        $('lbl-arm-price').textContent = priceText;
+
+        const taxEl = $('lbl-arm-tax');
         if (priceText && s.sys_tax_mode !== 'none') {
             taxEl.style.display = 'block';
             taxEl.textContent = s.sys_tax_mode === 'ex' ? 'EX. GST' : 'INC. GST';
@@ -964,77 +817,68 @@ const CyanLabel = (() => {
             taxEl.style.display = 'none';
         }
 
-        const ribbonVal = val('tech_ribbon').trim();
-        const ribbonEl = $('lbl-tech-ribbon');
+        const ribbonVal = val('arm_ribbon').trim();
+        const ribbonEl = $('lbl-arm-ribbon');
         ribbonEl.style.display = (s.toggle_show_ribbon && ribbonVal) ? 'inline-block' : 'none';
         ribbonEl.textContent = ribbonVal;
 
-        const payload = buildBarcodePayload(imeiVal, finalSku, priceText, 'CT-PENDING');
-        const bcWrap = $('container-tech-barcode');
+        const payload = buildBarcodePayload(serialVal, finalSku, priceText, 'TF-PENDING');
+        const bcWrap = $('container-arm-barcode');
         bcWrap.style.display = s.toggle_show_barcode ? 'flex' : 'none';
         if (s.toggle_show_barcode) {
-            Barcode.render('render-tech-barcode', payload, s.sys_tech_barcode_type, compactBC);
-            $('lbl-tech-sku').textContent = (s.sys_barcode_payload === 'serial' ? (imeiVal || finalSku) : (finalSku || imeiVal)) || 'CT-PENDING';
+            Barcode.render('render-arm-barcode', payload, s.sys_arm_barcode_type, compactBC);
+            $('lbl-arm-sku').textContent = (s.sys_barcode_payload === 'serial' ? (serialVal || finalSku) : (finalSku || serialVal)) || 'TF-PENDING';
         }
 
-        const footerEl = $('lbl-tech-footer-note');
+        const footerEl = $('lbl-arm-footer-note');
         const footerTxt = String(s.sys_staff_footer || '').trim();
         footerEl.textContent = footerTxt;
         footerEl.style.display = footerTxt ? 'block' : 'none';
 
-        updateMargin('tech');
+        updateMargin();
     }
 
     // -----------------------------------------------------------------
-    // FORM SERIALIZATION, DRAFTS, VALIDATION & SAMPLES
+    // FORM SERIALIZATION, DRAFTS & VALIDATION
     // -----------------------------------------------------------------
-    function captureForm(mod) {
-        const ids = mod === 'tech' ? TECH_FIELDS : ARM_FIELDS;
+    function captureForm() {
         const data = {};
-        ids.forEach(id => { data[id] = val(id); });
+        ARM_FIELDS.forEach(id => { data[id] = val(id); });
         return data;
     }
 
-    function populateForm(mod, data) {
-        const ids = mod === 'tech' ? TECH_FIELDS : ARM_FIELDS;
-        ids.forEach(id => {
+    function populateForm(data) {
+        ARM_FIELDS.forEach(id => {
             if (Object.prototype.hasOwnProperty.call(data, id)) {
                 setVal(id, data[id]);
             } else {
                 const el = $(id);
                 if (!el) return;
                 if (el.type === 'checkbox') el.checked = false;
-                else if (id.endsWith('_copies')) el.value = String(state.settings.sys_default_copies || 1);
+                else if (id === 'arm_copies') el.value = String(state.settings.sys_default_copies || 1);
                 else if (id === 'arm_item_type') el.value = 'Firearm';
-                else if (id === 'tech_device_type') el.value = 'Phone';
                 else el.value = '';
             }
         });
-        clearValidation(mod);
-        if (mod === 'tech') adaptTechSections();
-        else adaptArmourySections(false);
-        updatePreview(mod);
-        saveDraft(mod);
+        clearValidation();
+        adaptSections(false);
+        updatePreview();
+        saveDraft();
     }
 
-    function saveDraft(mod) {
-        const m = mod === 'tech' ? 'tech' : 'armoury';
-        writeJSON(m === 'tech' ? STORAGE_KEYS.techDraft : STORAGE_KEYS.armDraft, captureForm(m));
+    function saveDraft() {
+        writeJSON(STORAGE_KEYS.draft, captureForm());
     }
 
-    function clearValidation(mod) {
-        const ids = mod === 'tech' ? ['tech_manufacturer', 'tech_model'] : ['arm_manufacturer', 'arm_model'];
-        ids.forEach(id => $(id)?.classList.remove('input-invalid'));
+    function clearValidation() {
+        ['arm_manufacturer', 'arm_model'].forEach(id => $(id)?.classList.remove('input-invalid'));
     }
 
-    function validateForPrint(mod) {
-        // Relaxed v6.3+ validation: only Brand and Model are required
-        clearValidation(mod);
-        const brandId = mod === 'tech' ? 'tech_manufacturer' : 'arm_manufacturer';
-        const modelId = mod === 'tech' ? 'tech_model' : 'arm_model';
+    function validateForPrint() {
+        clearValidation();
         const missing = [];
-        if (!val(brandId).trim()) { $(brandId)?.classList.add('input-invalid'); missing.push('Brand'); }
-        if (!val(modelId).trim()) { $(modelId)?.classList.add('input-invalid'); missing.push('Model'); }
+        if (!val('arm_manufacturer').trim()) { $('arm_manufacturer')?.classList.add('input-invalid'); missing.push('Brand'); }
+        if (!val('arm_model').trim()) { $('arm_model')?.classList.add('input-invalid'); missing.push('Model'); }
         if (missing.length) {
             showToast(`Enter ${missing.join(' & ')} before printing`, 'error');
             return false;
@@ -1042,20 +886,18 @@ const CyanLabel = (() => {
         return true;
     }
 
-    function clearForm(mod, skipConfirm = false) {
-        const hasContent = val(mod === 'tech' ? 'tech_manufacturer' : 'arm_manufacturer').trim() ||
-                           val(mod === 'tech' ? 'tech_model' : 'tech_model').trim() ||
-                           val(mod === 'tech' ? 'tech_imei' : 'arm_serial').trim();
+    function clearForm(skipConfirm = false) {
+        const hasContent = val('arm_manufacturer').trim() || val('arm_model').trim() || val('arm_serial').trim();
         if (!skipConfirm && state.settings.toggle_unsaved_guard && hasContent) {
             if (!confirm('Clear the current form?')) return;
         }
-        populateForm(mod, {});
+        populateForm({});
         showToast('Form cleared');
     }
 
-    function checkDuplicateSerial(mod) {
+    function checkDuplicateSerial() {
         if (!state.settings.toggle_dup_warn) return;
-        const code = (mod === 'tech' ? val('tech_imei') : val('arm_serial')).trim().toUpperCase();
+        const code = val('arm_serial').trim().toUpperCase();
         if (!code || code.length < 3) return;
         const match = state.history.find(h => (h.serial || '').toUpperCase() === code);
         if (match) {
@@ -1066,27 +908,24 @@ const CyanLabel = (() => {
     // -----------------------------------------------------------------
     // HISTORY, BATCH QUEUE & CSV IMPORT/EXPORT
     // -----------------------------------------------------------------
-    function recordHistory(mod, data) {
-        const brand = (mod === 'tech' ? data.tech_manufacturer : data.arm_manufacturer) || '';
-        const model = (mod === 'tech' ? data.tech_model : data.arm_model) || '';
-        const serial = (mod === 'tech' ? data.tech_imei : data.arm_serial) || '';
-        const sku = (mod === 'tech' ? data.tech_sku : data.arm_sku) || '';
-        const price = formatDisplayPrice(mod === 'tech' ? data.tech_price : data.arm_price);
+    function recordHistory(data) {
+        const title = `${data.arm_manufacturer || ''} ${data.arm_model || ''}`.trim();
+        const serial = String(data.arm_serial || '').trim().toUpperCase();
+        const sku = String(data.arm_sku || '').trim().toUpperCase();
+        const price = formatDisplayPrice(data.arm_price);
 
-        const entry = {
+        state.history.unshift({
             id: `${Date.now()}-${Math.floor(Math.random() * 1000)}`,
             ts: new Date().toISOString(),
-            module: mod,
-            title: `${brand} ${model}`.trim(),
-            serial: serial.trim().toUpperCase(),
-            sku: sku.trim().toUpperCase(),
+            title,
+            serial,
+            sku,
             price,
             data
-        };
-        state.history.unshift(entry);
+        });
         state.history = state.history.slice(0, 25);
         writeJSON(STORAGE_KEYS.history, state.history);
-        localStorage.setItem(mod === 'tech' ? STORAGE_KEYS.lastTech : STORAGE_KEYS.lastArm, JSON.stringify(data));
+        writeJSON(STORAGE_KEYS.last, data);
         renderHistory();
     }
 
@@ -1101,7 +940,7 @@ const CyanLabel = (() => {
         }
         list.innerHTML = state.history.map((item, idx) => {
             const sub = [
-                item.module === 'tech' ? 'TECH' : 'ARMOURY',
+                item.data?.arm_item_type || '',
                 item.serial ? `SN: ${item.serial}` : '',
                 item.sku ? `SKU: ${item.sku}` : '',
                 item.price || ''
@@ -1119,24 +958,23 @@ const CyanLabel = (() => {
             el.addEventListener('click', () => {
                 const entry = state.history[parseInt(el.dataset.idx, 10)];
                 if (!entry) return;
-                switchModule(entry.module);
-                populateForm(entry.module, entry.data);
+                populateForm(entry.data);
                 showToast(`Loaded "${entry.title}"`);
             });
         });
     }
 
-    function addToBatch(mod) {
-        if (!validateForPrint(mod)) return;
-        updatePreview(mod);
+    function addToBatch() {
+        if (!validateForPrint()) return;
+        updatePreview();
 
-        const data = captureForm(mod);
-        const previewEl = $(mod === 'tech' ? 'preview-tech' : 'preview-armoury');
-        const copies = Math.max(1, parseInt(val(mod === 'tech' ? 'tech_copies' : 'arm_copies'), 10) || 1);
-        const title = `${mod === 'tech' ? data.tech_manufacturer : data.arm_manufacturer} ${mod === 'tech' ? data.tech_model : data.arm_model}`.trim();
-        const serial = ((mod === 'tech' ? data.tech_imei : data.arm_serial) || '').trim().toUpperCase();
-        const sku = ((mod === 'tech' ? data.tech_sku : data.arm_sku) || '').trim().toUpperCase();
-        const price = formatDisplayPrice(mod === 'tech' ? data.tech_price : data.arm_price);
+        const data = captureForm();
+        const previewEl = $('preview-armoury');
+        const copies = Math.max(1, Math.min(50, parseInt(val('arm_copies'), 10) || 1));
+        const title = `${data.arm_manufacturer} ${data.arm_model}`.trim();
+        const serial = String(data.arm_serial || '').trim().toUpperCase();
+        const sku = String(data.arm_sku || '').trim().toUpperCase();
+        const price = formatDisplayPrice(data.arm_price);
 
         const clone = previewEl.cloneNode(true);
         clone.removeAttribute('id');
@@ -1144,7 +982,6 @@ const CyanLabel = (() => {
 
         state.batch.push({
             id: `${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-            module: mod,
             title,
             serial,
             sku,
@@ -1163,20 +1000,20 @@ const CyanLabel = (() => {
         const totalLabels = state.batch.reduce((acc, item) => acc + (item.copies || 1), 0);
         if ($('batch-count')) $('batch-count').textContent = String(totalLabels);
 
-        [$('arm-batch-badge'), $('tech-batch-badge')].forEach(badge => {
-            if (!badge) return;
+        const badge = $('arm-batch-badge');
+        if (badge) {
             badge.textContent = String(state.batch.length);
             badge.classList.toggle('hidden', state.batch.length === 0);
-        });
+        }
 
         if (!list) return;
         if (!state.batch.length) {
-            list.innerHTML = '<p class="history-empty">Queue is empty. Click "Add to Batch" to print multiple items together.</p>';
+            list.innerHTML = '<p class="history-empty">Queue is empty. Click "Add to Batch" to print multiple labels together.</p>';
             return;
         }
 
         list.innerHTML = state.batch.map((item, idx) => {
-            const sub = [item.module === 'tech' ? 'TECH' : 'ARMOURY', item.serial || item.sku, item.price].filter(Boolean).join(' • ');
+            const sub = [item.serial || item.sku, item.price].filter(Boolean).join(' • ');
             return `<div class="batch-item" data-idx="${idx}">
                 <div class="history-meta">
                     <div class="history-title">${escapeHtml(item.title)}</div>
@@ -1203,8 +1040,7 @@ const CyanLabel = (() => {
             btn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 const i = parseInt(btn.dataset.idx, 10);
-                const copy = { ...state.batch[i], id: `${Date.now()}-${Math.floor(Math.random() * 1000)}` };
-                state.batch.splice(i + 1, 0, copy);
+                state.batch.splice(i + 1, 0, { ...state.batch[i], id: `${Date.now()}-${Math.floor(Math.random() * 1000)}` });
                 writeJSON(STORAGE_KEYS.batch, state.batch);
                 renderBatch();
                 showToast('Queued item cloned');
@@ -1241,19 +1077,29 @@ const CyanLabel = (() => {
 
     function exportHistoryCSV() {
         if (!state.history.length) return showToast('History is empty', 'error');
-        const rows = state.history.map(h => [
-            h.ts, h.module, h.title, h.serial, h.sku, h.price, JSON.stringify(h.data || {})
-        ]);
-        downloadCSV(`cyanlabel-history-${new Date().toISOString().slice(0, 10)}.csv`,
-            ['Timestamp', 'Module', 'Title', 'Serial_IMEI', 'SKU', 'Price', 'RawJSON'], rows);
+        const rows = state.history.map(h => {
+            const d = h.data || {};
+            return [
+                h.ts, h.title, d.arm_item_type || '', d.arm_category || '', d.arm_condition || '',
+                h.serial, d.arm_rego || '', d.arm_book || '', h.sku, h.price, JSON.stringify(d)
+            ];
+        });
+        downloadCSV(
+            `cyanlabel-armoury-history-${new Date().toISOString().slice(0, 10)}.csv`,
+            ['Timestamp', 'Title', 'ProductType', 'Category', 'Condition', 'Serial', 'Rego', 'BookNo', 'SKU', 'Price', 'RawJSON'],
+            rows
+        );
         showToast('History CSV exported', 'success');
     }
 
     function exportBatchCSV() {
         if (!state.batch.length) return showToast('Batch queue is empty', 'error');
-        const rows = state.batch.map(b => [b.module, b.title, b.serial, b.sku, b.price, b.copies]);
-        downloadCSV(`cyanlabel-batch-${new Date().toISOString().slice(0, 10)}.csv`,
-            ['Module', 'Title', 'Serial_IMEI', 'SKU', 'Price', 'Copies'], rows);
+        const rows = state.batch.map(b => [b.title, b.serial, b.sku, b.price, b.copies]);
+        downloadCSV(
+            `cyanlabel-armoury-batch-${new Date().toISOString().slice(0, 10)}.csv`,
+            ['Title', 'Serial', 'SKU', 'Price', 'Copies'],
+            rows
+        );
         showToast('Batch manifest CSV exported', 'success');
     }
 
@@ -1280,28 +1126,47 @@ const CyanLabel = (() => {
         reader.onload = () => {
             const lines = String(reader.result || '').split(/\r?\n/).filter(Boolean);
             let added = 0;
+            let skipped = 0;
             for (let i = 1; i < lines.length; i++) {
                 const cols = parseCsvLine(lines[i]);
-                if (cols.length < 7) continue;
                 try {
-                    const data = JSON.parse(cols[6]);
-                    state.history.push({
-                        id: `imp-${Date.now()}-${i}`,
-                        ts: cols[0],
-                        module: cols[1] === 'tech' ? 'tech' : 'armoury',
-                        title: cols[2],
-                        serial: cols[3],
-                        sku: cols[4],
-                        price: cols[5],
-                        data
-                    });
-                    added++;
-                } catch { /* skip malformed row */ }
+                    if (cols.length >= 11) {
+                        // v6.9 Armoury format
+                        const data = JSON.parse(cols[10]);
+                        state.history.push({
+                            id: `imp-${Date.now()}-${i}`,
+                            ts: cols[0],
+                            title: cols[1],
+                            serial: cols[5],
+                            sku: cols[8],
+                            price: cols[9],
+                            data
+                        });
+                        added++;
+                    } else if (cols.length >= 7) {
+                        // Legacy v6.8 format (skip non-Armoury entries)
+                        if (cols[1] === 'tech') { skipped++; continue; }
+                        const data = JSON.parse(cols[6]);
+                        state.history.push({
+                            id: `imp-${Date.now()}-${i}`,
+                            ts: cols[0],
+                            title: cols[2],
+                            serial: cols[3],
+                            sku: cols[4],
+                            price: cols[5],
+                            data
+                        });
+                        added++;
+                    }
+                } catch {
+                    skipped++;
+                }
             }
             state.history = state.history.slice(0, 25);
             writeJSON(STORAGE_KEYS.history, state.history);
             renderHistory();
-            showToast(`Imported ${added} history record(s)`, 'success');
+            const note = skipped ? ` (${skipped} skipped)` : '';
+            showToast(`Imported ${added} record${added === 1 ? '' : 's'}${note}`, 'success');
         };
         reader.readAsText(file);
     }
@@ -1309,14 +1174,14 @@ const CyanLabel = (() => {
     // -----------------------------------------------------------------
     // PRINT ENGINE (BULLETPROOF ASYNC SPOOLING + ZERO BLANK LEAD)
     // -----------------------------------------------------------------
-    function executeSinglePrint(mod) {
-        if (!validateForPrint(mod)) return;
-        updatePreview(mod);
+    function executeSinglePrint() {
+        if (!validateForPrint()) return;
+        updatePreview();
         applyThermalPageRules();
 
-        const data = captureForm(mod);
-        const copies = Math.max(1, Math.min(50, parseInt(val(mod === 'tech' ? 'tech_copies' : 'arm_copies'), 10) || 1));
-        const previewEl = $(mod === 'tech' ? 'preview-tech' : 'preview-armoury');
+        const data = captureForm();
+        const copies = Math.max(1, Math.min(50, parseInt(val('arm_copies'), 10) || 1));
+        const previewEl = $('preview-armoury');
         const printRoot = $('print-root');
         if (!previewEl || !printRoot) return;
 
@@ -1331,7 +1196,7 @@ const CyanLabel = (() => {
             printRoot.appendChild(page);
         }
 
-        recordHistory(mod, data);
+        recordHistory(data);
         showToast(`Sending ${copies} label${copies > 1 ? 's' : ''} to printer...`, 'success');
         setTimeout(() => window.print(), 120);
     }
@@ -1355,7 +1220,7 @@ const CyanLabel = (() => {
                 printRoot.appendChild(page);
                 total++;
             }
-            recordHistory(item.module, item.data);
+            recordHistory(item.data);
         });
 
         showToast(`Sending batch (${total} label${total > 1 ? 's' : ''}) to printer...`, 'success');
@@ -1366,9 +1231,7 @@ const CyanLabel = (() => {
     // SETTINGS MODAL & PRESETS
     // -----------------------------------------------------------------
     function syncSettingsUI() {
-        Object.keys(DEFAULT_SETTINGS).forEach(key => {
-            setVal(key, state.settings[key]);
-        });
+        Object.keys(DEFAULT_SETTINGS).forEach(key => setVal(key, state.settings[key]));
         updateRangeLabels();
         refreshPresetDropdown();
     }
@@ -1405,9 +1268,7 @@ const CyanLabel = (() => {
         writeJSON(STORAGE_KEYS.settings, state.settings);
         applyThermalPageRules();
         setVal('arm_copies', state.settings.sys_default_copies || 1);
-        setVal('tech_copies', state.settings.sys_default_copies || 1);
-        updatePreview('arm');
-        updatePreview('tech');
+        updatePreview();
         closeSettings();
         showToast('Settings applied!', 'success');
     }
@@ -1415,12 +1276,11 @@ const CyanLabel = (() => {
     function refreshPresetDropdown() {
         const sel = $('preset_select');
         if (!sel) return;
-        const list = state.presets.filter(p => p.module === state.activeModule);
-        if (!list.length) {
+        if (!state.presets.length) {
             sel.innerHTML = '<option value="">-- No saved presets --</option>';
             return;
         }
-        sel.innerHTML = list.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('');
+        sel.innerHTML = state.presets.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('');
     }
 
     // -----------------------------------------------------------------
@@ -1445,10 +1305,9 @@ const CyanLabel = (() => {
                     (h.sku || '').toUpperCase() === code
                 );
                 if (hit) {
-                    switchModule(hit.module);
-                    populateForm(hit.module, hit.data);
+                    populateForm(hit.data);
                     showToast(`Scanner recalled: ${hit.title}`, 'success');
-                    $(hit.module === 'tech' ? 'btn-print-tech' : 'btn-print-armoury')?.focus();
+                    $('btn-print-armoury')?.focus();
                 } else {
                     showToast(`Scanned "${code}" — not found in recent history`, 'error');
                 }
@@ -1461,8 +1320,8 @@ const CyanLabel = (() => {
     // -----------------------------------------------------------------
     // BIND EVENTS & BOOT
     // -----------------------------------------------------------------
-    function bindFormEvents(mod, fieldIds) {
-        fieldIds.forEach(id => {
+    function bindFormEvents() {
+        ARM_FIELDS.forEach(id => {
             const el = $(id);
             if (!el) return;
 
@@ -1475,23 +1334,22 @@ const CyanLabel = (() => {
                     }
                 }
                 el.classList.remove('input-invalid');
-                updatePreview(mod);
-                saveDraft(mod);
+                updatePreview();
+                saveDraft();
             });
 
             el.addEventListener('change', () => {
-                if (mod === 'armoury') adaptArmourySections(id === 'arm_condition');
-                else adaptTechSections();
-                updatePreview(mod);
-                saveDraft(mod);
+                adaptSections(id === 'arm_condition');
+                updatePreview();
+                saveDraft();
             });
 
-            if (id === 'arm_manufacturer' || id === 'arm_model' || id === 'tech_manufacturer' || id === 'tech_model') {
+            if (id === 'arm_manufacturer' || id === 'arm_model') {
                 el.addEventListener('blur', () => {
                     if (state.settings.toggle_auto_title && el.value.trim()) {
                         el.value = toTitleCase(el.value.trim());
-                        updatePreview(mod);
-                        saveDraft(mod);
+                        updatePreview();
+                        saveDraft();
                     }
                 });
             }
@@ -1499,20 +1357,20 @@ const CyanLabel = (() => {
             if (id === 'arm_consignor_phone') {
                 el.addEventListener('blur', () => {
                     el.value = formatAuPhone(el.value);
-                    updatePreview(mod);
-                    saveDraft(mod);
+                    updatePreview();
+                    saveDraft();
                 });
             }
 
-            if (id === 'arm_serial' || id === 'tech_imei') {
-                el.addEventListener('blur', () => checkDuplicateSerial(mod));
+            if (id === 'arm_serial') {
+                el.addEventListener('blur', checkDuplicateSerial);
             }
 
-            // Enter moves focus forward cleanly in single-line inputs
+            // Enter advances focus cleanly in single-line inputs
             el.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && el.tagName === 'INPUT') {
                     e.preventDefault();
-                    const focusable = fieldIds
+                    const focusable = ARM_FIELDS
                         .map(fid => $(fid))
                         .filter(node => node && node.offsetParent !== null && !node.disabled);
                     const idx = focusable.indexOf(el);
@@ -1523,7 +1381,7 @@ const CyanLabel = (() => {
     }
 
     function bindSamples() {
-        $('btn-test-firearm')?.addEventListener('click', () => populateForm('armoury', {
+        $('btn-test-firearm')?.addEventListener('click', () => populateForm({
             arm_item_type: 'Firearm',
             arm_category: 'Cat B',
             arm_manufacturer: 'SCSA',
@@ -1546,7 +1404,7 @@ const CyanLabel = (() => {
             arm_consignor_phone: '0418 721 903'
         }));
 
-        $('btn-test-thermal')?.addEventListener('click', () => populateForm('armoury', {
+        $('btn-test-thermal')?.addEventListener('click', () => populateForm({
             arm_item_type: 'Thermal / Night Vision',
             arm_manufacturer: 'Guide Sensmart',
             arm_model: 'TU425S SE 3.0',
@@ -1563,7 +1421,7 @@ const CyanLabel = (() => {
             arm_condition: 'Ex-Demo'
         }));
 
-        $('btn-test-optic')?.addEventListener('click', () => populateForm('armoury', {
+        $('btn-test-optic')?.addEventListener('click', () => populateForm({
             arm_item_type: 'Optics / Scope',
             arm_manufacturer: 'ZeroTech',
             arm_model: 'Trace 4.5-27x',
@@ -1577,7 +1435,7 @@ const CyanLabel = (() => {
             arm_condition: 'New'
         }));
 
-        $('btn-test-ammo')?.addEventListener('click', () => populateForm('armoury', {
+        $('btn-test-ammo')?.addEventListener('click', () => populateForm({
             arm_item_type: 'Ammunition',
             arm_manufacturer: 'Federal',
             arm_model: 'Power-Shok 55gr JSP',
@@ -1590,7 +1448,7 @@ const CyanLabel = (() => {
             arm_condition: 'New'
         }));
 
-        $('btn-test-storage')?.addEventListener('click', () => populateForm('armoury', {
+        $('btn-test-storage')?.addEventListener('click', () => populateForm({
             arm_item_type: 'Firearm',
             arm_category: 'Cat B',
             arm_manufacturer: 'Lithgow Arms',
@@ -1610,89 +1468,62 @@ const CyanLabel = (() => {
             arm_consignor_name: 'D. Harrison',
             arm_consignor_phone: '0412 345 678'
         }));
-
-        $('btn-test-iphone')?.addEventListener('click', () => populateForm('tech', {
-            tech_device_type: 'Phone',
-            tech_manufacturer: 'Apple',
-            tech_model: 'iPhone 14 Pro',
-            tech_storage: '256GB',
-            tech_ram: '6GB RAM',
-            tech_network: '5G Unlocked',
-            tech_battery: '91% Battery',
-            tech_notes: 'USB-C Cable & 6m Warranty',
-            tech_imei: '356938035643809',
-            tech_sku: 'CT-IP14P-256',
-            tech_price: '$949',
-            tech_chk_on_sale: true,
-            tech_was_price: '$1,099',
-            tech_ribbon: 'REFURBISHED',
-            tech_condition: 'Grade A'
-        }));
-
-        $('btn-test-samsung')?.addEventListener('click', () => populateForm('tech', {
-            tech_device_type: 'Phone',
-            tech_manufacturer: 'Samsung',
-            tech_model: 'Galaxy S23 Ultra',
-            tech_storage: '512GB',
-            tech_ram: '12GB RAM',
-            tech_network: '5G Dual-SIM Unlocked',
-            tech_battery: '95% Battery',
-            tech_notes: 'S-Pen Included',
-            tech_imei: '359128044219002',
-            tech_sku: 'CT-S23U-512',
-            tech_price: '$1,199',
-            tech_condition: 'Grade A'
-        }));
-
-        $('btn-test-lenovo')?.addEventListener('click', () => populateForm('tech', {
-            tech_device_type: 'Laptop',
-            tech_manufacturer: 'Lenovo',
-            tech_model: 'ThinkPad X1 Carbon Gen 11',
-            tech_cpu: 'Intel Core i7-1365U',
-            tech_gpu: 'Intel Iris Xe',
-            tech_storage: '1TB NVMe',
-            tech_ram: '16GB LPDDR5',
-            tech_network: 'Wi-Fi 6E',
-            tech_battery: '14" IPS • Win 11 Pro',
-            tech_notes: '65W USB-C Charger Included',
-            tech_imei: 'PF4X9K2M',
-            tech_sku: 'CT-X1C-G11',
-            tech_price: '$1,490',
-            tech_ribbon: 'STAFF PICK',
-            tech_condition: 'Refurbished'
-        }));
     }
 
     function boot() {
-        state.settings = { ...DEFAULT_SETTINGS, ...readJSON(STORAGE_KEYS.settings, {}) };
-        state.history = readJSON(STORAGE_KEYS.history, []);
-        state.batch = readJSON(STORAGE_KEYS.batch, []);
-        state.presets = readJSON(STORAGE_KEYS.presets, []);
+        // Load persisted state (with safe Armoury-only migration from v6.8)
+        const rawSettings = readWithMigration(STORAGE_KEYS.settings, LEGACY_V68_KEYS.settings, {});
+        state.settings = { ...DEFAULT_SETTINGS };
+        Object.keys(DEFAULT_SETTINGS).forEach(k => {
+            if (Object.prototype.hasOwnProperty.call(rawSettings, k)) state.settings[k] = rawSettings[k];
+        });
+
+        state.history = readWithMigration(
+            STORAGE_KEYS.history,
+            LEGACY_V68_KEYS.history,
+            [],
+            item => !item.module || item.module === 'armoury'
+        );
+        state.batch = readWithMigration(
+            STORAGE_KEYS.batch,
+            LEGACY_V68_KEYS.batch,
+            [],
+            item => !item.module || item.module === 'armoury'
+        );
+        state.presets = readWithMigration(
+            STORAGE_KEYS.presets,
+            LEGACY_V68_KEYS.presets,
+            [],
+            item => !item.module || item.module === 'armoury'
+        );
 
         applyThermalPageRules();
 
-        // Restore drafts
-        const armDraft = readJSON(STORAGE_KEYS.armDraft, null);
-        const techDraft = readJSON(STORAGE_KEYS.techDraft, null);
-        if (armDraft) populateForm('armoury', armDraft);
-        else setVal('arm_copies', state.settings.sys_default_copies || 1);
-        if (techDraft) populateForm('tech', techDraft);
-        else setVal('tech_copies', state.settings.sys_default_copies || 1);
+        const draft = readWithMigration(STORAGE_KEYS.draft, LEGACY_V68_KEYS.draft, null);
+        if (draft) {
+            populateForm(draft);
+        } else {
+            setVal('arm_copies', state.settings.sys_default_copies || 1);
+            adaptSections(false);
+            updatePreview();
+        }
 
-        // Bind forms & actions
-        bindFormEvents('armoury', ARM_FIELDS);
-        bindFormEvents('tech', TECH_FIELDS);
+        bindFormEvents();
         bindSamples();
-
-        $('module-selector')?.addEventListener('change', (e) => switchModule(e.target.value));
 
         // SKU / Serial helpers
         $('btn-copy-serial-arm')?.addEventListener('click', () => {
-            setVal('arm_sku', val('arm_serial').trim().toUpperCase());
-            updatePreview('armoury');
-            saveDraft('armoury');
+            const serial = val('arm_serial').trim().toUpperCase();
+            if (!serial) {
+                showToast('Enter a serial number first', 'error');
+                return;
+            }
+            setVal('arm_sku', serial);
+            updatePreview();
+            saveDraft();
             showToast('Serial copied to SKU');
         });
+
         $('btn-auto-sku-arm')?.addEventListener('click', () => {
             let prefix = 'TF';
             if (state.settings.toggle_smart_prefix) {
@@ -1701,40 +1532,20 @@ const CyanLabel = (() => {
                 else if (t === 'Optics / Scope' || t === 'Thermal / Night Vision') prefix = 'OPT';
             }
             setVal('arm_sku', nextSkuCode(prefix));
-            updatePreview('armoury');
-            saveDraft('armoury');
-        });
-        $('btn-copy-imei-tech')?.addEventListener('click', () => {
-            setVal('tech_sku', val('tech_imei').trim().toUpperCase());
-            updatePreview('tech');
-            saveDraft('tech');
-            showToast('IMEI/SN copied to SKU');
-        });
-        $('btn-auto-sku-tech')?.addEventListener('click', () => {
-            setVal('tech_sku', nextSkuCode(state.settings.toggle_smart_prefix ? 'CT' : 'SKU'));
-            updatePreview('tech');
-            saveDraft('tech');
+            updatePreview();
+            saveDraft();
         });
 
         // Print, Batch, Repeat, Clear
-        $('btn-print-armoury')?.addEventListener('click', () => executeSinglePrint('armoury'));
-        $('btn-print-tech')?.addEventListener('click', () => executeSinglePrint('tech'));
-        $('btn-batch-armoury')?.addEventListener('click', () => addToBatch('armoury'));
-        $('btn-batch-tech')?.addEventListener('click', () => addToBatch('tech'));
+        $('btn-print-armoury')?.addEventListener('click', executeSinglePrint);
+        $('btn-batch-armoury')?.addEventListener('click', addToBatch);
         $('btn-repeat-armoury')?.addEventListener('click', () => {
-            const last = readJSON(STORAGE_KEYS.lastArm, null);
-            if (!last) return showToast('No previous Armoury label', 'error');
-            populateForm('armoury', last);
-            showToast('Reloaded last Armoury label');
+            const last = readWithMigration(STORAGE_KEYS.last, LEGACY_V68_KEYS.last, null);
+            if (!last) return showToast('No previous label saved', 'error');
+            populateForm(last);
+            showToast('Reloaded last printed label');
         });
-        $('btn-repeat-tech')?.addEventListener('click', () => {
-            const last = readJSON(STORAGE_KEYS.lastTech, null);
-            if (!last) return showToast('No previous Tech label', 'error');
-            populateForm('tech', last);
-            showToast('Reloaded last Tech label');
-        });
-        $('btn-clear-armoury')?.addEventListener('click', () => clearForm('armoury'));
-        $('btn-clear-tech')?.addEventListener('click', () => clearForm('tech'));
+        $('btn-clear-armoury')?.addEventListener('click', () => clearForm(false));
 
         // Batch & History controls
         $('btn-print-batch')?.addEventListener('click', executeBatchPrint);
@@ -1772,8 +1583,7 @@ const CyanLabel = (() => {
             writeJSON(STORAGE_KEYS.settings, state.settings);
             syncSettingsUI();
             applyThermalPageRules();
-            updatePreview('armoury');
-            updatePreview('tech');
+            updatePreview();
             showToast('Settings reset');
         });
         $('settings-modal')?.addEventListener('click', (e) => {
@@ -1789,9 +1599,8 @@ const CyanLabel = (() => {
             if (!name) return showToast('Enter a preset name', 'error');
             state.presets.push({
                 id: `p-${Date.now()}`,
-                module: state.activeModule,
                 name,
-                data: captureForm(state.activeModule)
+                data: captureForm()
             });
             writeJSON(STORAGE_KEYS.presets, state.presets);
             setVal('preset_name', '');
@@ -1802,7 +1611,7 @@ const CyanLabel = (() => {
             const id = val('preset_select');
             const preset = state.presets.find(p => p.id === id);
             if (!preset) return showToast('Select a preset first', 'error');
-            populateForm(preset.module, preset.data);
+            populateForm(preset.data);
             closeSettings();
             showToast(`Loaded "${preset.name}"`, 'success');
         });
@@ -1815,7 +1624,7 @@ const CyanLabel = (() => {
             showToast('Preset deleted');
         });
 
-        // Clear #print-root only AFTER the browser print dialog finishes
+        // Clear #print-root only AFTER the print dialog closes
         window.addEventListener('afterprint', () => {
             const printRoot = $('print-root');
             if (printRoot) printRoot.innerHTML = '';
@@ -1825,20 +1634,16 @@ const CyanLabel = (() => {
         window.addEventListener('keydown', (e) => {
             if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                 e.preventDefault();
-                executeSinglePrint(state.activeModule);
+                executeSinglePrint();
             } else if (e.key === 'Escape') {
                 if ($('settings-modal')?.style.display === 'flex') closeSettings();
-                else clearForm(state.activeModule);
+                else clearForm(false);
             }
         });
 
         initScannerWedge();
         renderHistory();
         renderBatch();
-
-        // Boot into sticky saved module
-        const savedMod = localStorage.getItem(STORAGE_KEYS.activeModule) || 'armoury';
-        switchModule(savedMod, false);
     }
 
     return { boot };
